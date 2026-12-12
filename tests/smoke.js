@@ -38,6 +38,7 @@ const server = http.createServer((req, res) => {
     const st = await page.evaluate(() => {
       const g = __game, s = g.sq;
       if (g.state !== 'play') return g.state;
+      if (g.grabbing) { for (let i = 0; i < 3; i++) g.tap(); if (Math.random() < .2) g.steer(0, true); return 'play'; }
       const threats = [...g.whales, ...g.creatures.filter(c => c.pred)];
       for (const w of threats) {
         const d = Math.hypot(w.x - s.x, w.y - s.y);

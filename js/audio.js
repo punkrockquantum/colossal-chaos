@@ -100,6 +100,9 @@ const sfx={
   spurt(){if(!ok())return;const t=now();note(t,180,1.1,{type:'sawtooth',vol:.1,slide:6,cut:2500});for(let i=0;i<8;i++)note(t+.5+i*.06,1200+i*180,.15,{vol:.04})},
   over(){if(!ok())return;const t=now();[440,415,392,311].forEach((f,i)=>note(t+i*.32,f,i===3?1.6:.35,{type:'sawtooth',vol:.12,cut:1100,send:.3}));note(t+.96,55,1.8,{type:'sine',vol:.25})},
   heart(){if(!ok())return;const t=now();kick(t,.35,sfxBus);kick(t+.18,.25,sfxBus)},
+  wrap(){if(!ok())return;const t=now();noiseAt(t,.25,.4,700,'lowpass');note(t,140,.5,{type:'sawtooth',vol:.12,slide:.6,cut:600});noiseAt(t+.05,.4,.15,2200,'bandpass',sfxBus,.4)},
+  squeeze(){if(!ok())return;const t=now();note(t,rnd(70,95),.22,{type:'sawtooth',vol:.08,slide:1.3,cut:420,q:6})},
+  beak(){if(!ok())return;const t=now();noiseAt(t,.04,.4,3000,'bandpass');note(t,260,.12,{type:'square',vol:.12,slide:.4,cut:1500});noiseAt(t+.03,.15,.25,500,'lowpass')},
   ui(){if(!ok())return;note(now(),880,.06,{type:'triangle',vol:.08})},
   gull(){if(!ok())return;const t=now();for(let i=0;i<2;i++)note(t+i*.22,1900,.2,{type:'triangle',vol:.03,slide:.7})},
 };

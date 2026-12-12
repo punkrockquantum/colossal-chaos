@@ -57,7 +57,7 @@ function drawArms(s,en){
   const L=s.L,A=(en?PAL.en:PAL.pl).arm;
   for(const arm of s.arms){
     const p=arm.p,n=arm.n;
-    const w0=(arm.ten?.022:.036)*L;
+    const w0=(arm.ten?.022:.036)*L*(!en&&grab?1.6:1);
     for(let i=1;i<=n;i++){
       const f=i/n;let w=w0*(1-f*.85);
       if(arm.ten&&f>.72)w=w0*(1.25-.6*(f-.72)/.28);
@@ -351,6 +351,8 @@ function updateHUD(){
   let eng=null,ed=1e9;
   for(const w of whales){const dd=hyp(w.x-sq.x,w.y-sq.y);if(w.st!=='leave'&&w.st!=='flee'&&dd<viewR*1.3&&dd<ed){ed=dd;eng=w}}
   for(const c of creatures){const dd=hyp(c.x-sq.x,c.y-sq.y);if(c.pred&&c.st!=='leave'&&c.st!=='flee'&&dd<viewR&&dd<ed){ed=dd;eng=c}}
+  if(grab)eng=grab.o;
+  $('grip').style.display=grab?'block':'none';if(grab)$('gripb').style.width=clamp(grab.grip,0,100)+'%';
   battleTarget=eng?1:0;$('boss').style.display=eng?'block':'none';
   if(eng){$('bossb').style.width=clamp(eng.hp/eng.maxhp*100,0,100)+'%';const nm=eng.s?eng.s.n:'sperm whale';if($('bossN').textContent!==nm.toUpperCase())$('bossN').textContent=nm.toUpperCase()}
 }

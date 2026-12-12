@@ -30,14 +30,16 @@ This writes `dist/colossal-squid.html`, one self-contained file with all the CSS
 | Gesture | Action |
 | --- | --- |
 | Tap | Swim toward where you tapped |
-| Double tap | Jet-dash: strike prey, sharks, rival squid or whales |
+| Double tap | Jet-dash. Dash into a hunter or whale to grab it |
+| Tap fast (while grappling) | Squeeze tighter and keep your grip |
+| Double tap (while grappling) | Bite with your beak (uses jet) |
 
 ## How it plays
 
-- **Grow.** Eat anything smaller than you. Every meal makes you bigger and adds a little **Strength**. Creatures with a red ring are bigger than you. Each cleared level gives you a 25% growth spurt.
+- **Grow.** Eat anything smaller than you. The camera pulls back more slowly than you grow, so you visibly fill more of the screen as you get bigger. Every meal makes you bigger and adds a little **Strength**. Creatures with a red ring are bigger than you. Each cleared level gives you a 25% growth spurt.
 - **Size has a cost.** The bigger you get, the lower your **Agility**. You turn more slowly, dashes are shorter, slower and use more jet, the jet recharges more slowly, and you're an easier target: hunters strike from further away and their hits land harder.
 - **Noise.** Dashing and being big raise the Noise meter. Noise draws sperm whales, sharks and giant squid to you sooner and in greater numbers, and makes them faster and quicker to lunge. The bigger you get, the more hunters can be after you at once: up to 2 in the first level, rising to 6 in the last.
-- **Battles.** Hunters stalk you, flash red, then lunge. Dash into them to hit them, and hit them mid-lunge for a counter. Beating something bigger than you feeds you more and raises your **Strength**, which multiplies your damage and reduces the damage you take. If you lose, it's game over and the level restarts from the beginning.
+- **Battles.** Hunters stalk you, flash red, then lunge. Dash into one, or into a sperm whale, and you grab on: your eight arms and two tentacles wrap around its body and crush it, while it thrashes, drags you around and bites back. Tap fast to keep your grip and squeeze, and double tap to bite with your beak. If your grip runs out you're shaken loose. Grabbing a whale near its head lands more damage, but its jaws hit much harder. Dashing in mid-lunge lands a counter for extra damage. Smaller prey you simply snatch with your tentacles. Beating something bigger than you feeds you more and raises your **Strength**, which multiplies your damage and reduces the damage you take. If you lose, it's game over and the level restarts from the beginning.
 - **Build the suit.** Each level asks you to reach a size and collect a material, which builds one part of your land suit:
 
 | # | Zone | Material | Suit part |
@@ -59,6 +61,7 @@ Finish level 5 to reach the beach. Progress saves in the browser between levels.
 | `js/core.js` | Canvas setup, math helpers, level, material and species data |
 | `js/audio.js` | Web Audio engine: generative music per zone, battle layer, sound effects |
 | `js/game.js` | State, saving, UI cards, spawning, input, simulation, whale and predator AI |
+| `js/grapple.js` | Grappling battles: grabbing, arm wrapping, squeeze and bite, enemy counter-attacks |
 | `js/render.js` | All drawing: background, squid, creatures, whales, materials, HUD, beach ending |
 | `js/main.js` | Main loop, title screen, start buttons, test hook |
 | `tools/build.js` | Bundles everything into `dist/colossal-squid.html` |
