@@ -35,7 +35,7 @@ function startLevel(){
   const l=LV[level];
   hideCard();state='intro';
   card(`<p class="k">Level ${level+1} of 5 · ${l.depth}</p><h2>${l.name}</h2>
-   <ul><li><b>Grow</b> to ${l.target} m (now ${sq.L.toFixed(2)} m)</li><li><b>Collect</b> ${l.need} × ${MAT[l.mat].n}${l.mat==='amber'?' (drifting, or dropped by beaten whales)':''}</li><li><b>Builds</b> ${l.part}</li><li><b>Agility</b> ${Math.round((1-.6*bulk())*100)}%: the bigger you get, the slower you turn and dash, and the easier you are to hit</li><li><b>Strength</b> ×${sq.str.toFixed(2)}: every meal raises it, beating bigger hunters raises it more</li></ul>
+   <ul><li><b>Grow</b> to ${l.target} m (now ${sq.L.toFixed(2)} m)</li><li><b>Collect</b> ${l.need} × ${MAT[l.mat].n}${l.mat==='amber'?' (drifting, or dropped by beaten whales)':''}</li><li><b>Builds</b> ${l.part}</li><li><b>Dash power</b>: the bigger you grow, the harder, longer and further you dash and the harder dash strikes hit, up to this level's limit at ${(l.target*1.2).toFixed(1)} m</li><li><b>Agility</b> ${Math.round((1-.6*bulk())*100)}%: the bigger you get, the slower you turn and dash, and the easier you are to hit</li><li><b>Strength</b> ×${sq.str.toFixed(2)}: every meal raises it, beating bigger hunters raises it more</li></ul>
    <p>${level===0?'Dash into anything smaller than you: your arms wrap it and you eat it. Red-ringed hunters are bigger than you and must be battled. When a sperm whale\'s clicks turn red, it is about to lunge. Double tap into it to grab on and wrap it in your arms, then tap fast to squeeze and double tap to bite. Watch your Noise meter: dashing and growing big draw hunters to you.':'Sperm whales hunt more often from here on. The more noise you make, the more whales, sharks and rival squid come for you. Follow the glowing arrow to the next material.'}</p>`+abilityCard(),
    [{t:'Swim',f:()=>{hideCard();beginPlay()}}]);
 }
@@ -101,9 +101,9 @@ document.addEventListener('visibilitychange',()=>{paused=document.hidden;if(AC){
 function dash(a){
   if(grab){grabTap(true);return}
   if(sq.dashCd>0)return;
-  const cost=(18+16*bulk())*(frenzyT>0?.5:1);
+  const cost=(18+8*dashPow())*(frenzyT>0?.5:1);
   if(sq.en<cost){if(T-lastEnLow>1.5){toast('Jet is recharging');lastEnLow=T}return}
-  sq.en-=cost;sq.dash=(.45-.1*bulk())*(1-.3*sq.inj);sq.dashCd=.25;sq.ta=a;sq.a+=clamp(angDiff(sq.a,a),-1.2*(1-.6*bulk()),1.2*(1-.6*bulk()));sq.hitWhale=false;
+  sq.en-=cost;sq.dash=(.4+.4*dashPow())*(1-.3*sq.inj);sq.dashCd=.25;sq.ta=a;sq.a+=clamp(angDiff(sq.a,a),-1.2*(1-.6*bulk()),1.2*(1-.6*bulk()));sq.hitWhale=false;
   sfx.dash();
   for(let i=0;i<10;i++)parts.push({x:sq.x-Math.cos(sq.a)*sq.L*.05,y:sq.y-Math.sin(sq.a)*sq.L*.05,vx:-Math.cos(sq.a)*sq.L*rnd(.5,2)+rnd(-.3,.3)*sq.L,vy:-Math.sin(sq.a)*sq.L*rnd(.5,2)+rnd(-.3,.3)*sq.L,life:rnd(.5,1.1),max:1.1,r:sq.L*rnd(.01,.03),k:'bub'});
 }
@@ -113,11 +113,11 @@ function updateCam(dt,snap){
   let near=false;for(const w of whales)if(hyp(w.x-sq.x,w.y-sq.y)<viewR*1.4&&w.st!=='leave')near=true;
   for(const c of creatures)if(c.body&&hyp(c.x-sq.x,c.y-sq.y)<viewR*1.4)near=true;
   // The camera pulls back much more slowly than you grow, across the whole game (not reset each level),
-  // so the squid fills about 15% of the screen as a hatchling and about a third of it by the beach.
-  let tv=Math.max(sq.L*3,1.95*(sq.L/.3)**.8)*(near?1.25:1);
+  // so the squid keeps looming larger; by the beach its tentacles trail off screen.
+  let tv=Math.max(sq.L*2.2,1.95*(sq.L/.3)**.75)*(near?1.25:1);
   if(grab)tv=Math.max(tv,grab.o.len*1.5);
   cam.view=snap?tv:lerp(cam.view,tv,1-Math.exp(-dt*1.5));
-  const lead=cam.view*.12-sq.L*.4;   // look ahead when small; centre the whole squid, arms included, when huge
+  const lead=sq.L*.7;   // look ahead; a big squid's arms may trail off screen
   const tx=grab?(sq.x+grab.o.x)/2:sq.x+Math.cos(sq.a)*lead,ty=grab?(sq.y+grab.o.y)/2:sq.y+Math.sin(sq.a)*lead;
   if(snap){cam.x=tx;cam.y=ty}else{cam.x=lerp(cam.x,tx,1-Math.exp(-dt*3));cam.y=lerp(cam.y,ty,1-Math.exp(-dt*3))}
   ppm=Math.min(W,H)/cam.view;viewR=hyp(W,H)/2/ppm;
@@ -160,7 +160,7 @@ function update(dt){
   // squid
   const bk=bulk(),sm=speedMul(),agil=(1-.6*bk)*(.55+.45*sm),tr=(sq.dash>0?7:3.4)*agil*dt;
   sq.a+=clamp(angDiff(sq.a,sq.ta),-tr,tr);
-  const tv=(sq.dash>0?L*(5.4-1.8*bk):cruise)*sm*(sq.hold?.8:1);
+  const tv=(sq.dash>0?L*(5+2*dashPow()):cruise)*sm*(sq.hold?.8:1);
   sq.v=lerp(sq.v,tv,1-Math.exp(-dt*(sq.dash>0?14:3)));
   if(!grab){sq.x+=(Math.cos(sq.a)*sq.v+sq.kx)*dt;sq.y+=(Math.sin(sq.a)*sq.v+sq.ky)*dt}
   sq.kx*=Math.exp(-dt*4);sq.ky*=Math.exp(-dt*4);
@@ -293,7 +293,7 @@ function updateWhale(w,dt,cruise,scx,scy,sR){
   if(bd<br+sR){
     if(sq.dash>0&&w.hitCd<=0&&w.st!=='flee'&&w.st!=='leave'){
       const counter=(w.st==='windup'||w.st==='charge')&&along>w.len*.2;
-      const dmg=(16+3*level)*(counter?1.6:1)*power();
+      const dmg=(16+3*level)*(counter?1.6:1)*power()*(1+.6*dashPow());
       w.hp-=dmg;w.hitCd=.5;w.stun=.8;w.flash=.25;w.pat-=1;shake=.3;sfx.hit();
       if(w.st==='charge'||w.st==='windup'){w.st='recover';w.stT=1.6}
       texts.push({x:px,y:py,t:(counter?'Counter! -':'-')+Math.round(dmg),c:'#fff2c0',life:1.2});
@@ -348,7 +348,7 @@ function updatePred(c,dt,cruise,scx,scy,sR,d){
   if(bd>=br+sR)return;
   if(sq.dash>0&&c.hitCd<=0&&c.st!=='flee'&&c.st!=='leave'){
     const counter=c.st==='windup'||c.st==='lunge';
-    const dmg=(18+3*level)*(counter?1.6:1)*clamp(sq.L/c.len,.7,1.3)*power();
+    const dmg=(18+3*level)*(counter?1.6:1)*clamp(sq.L/c.len,.7,1.3)*power()*(1+.6*dashPow());
     c.hp-=dmg;c.hitCd=.45;c.stun=.7;c.flash=.25;shake=.25;sfx.hit();
     if(counter){c.st='recover';c.stT=1.2}
     texts.push({x:px,y:py,t:(counter?'Counter! -':'-')+Math.round(dmg),c:'#fff2c0',life:1.2});
@@ -367,6 +367,9 @@ function predDefeated(c){
 }
 // Bulk: 0 for a 30 cm hatchling, 1 at about 21 m. Bigger means clumsier and easier to hit.
 function bulk(){return clamp(Math.log(sq.L/.3)/Math.log(70),0,1)}
+// Jet power: bigger squid dash harder, longer and further, up to a limit set by each level (reached at 1.2x its size goal).
+function dashCap(){return clamp(Math.log(LV[level].target*1.2/.3)/Math.log(70),0,1)}
+function dashPow(){return Math.min(bulk(),dashCap())}
 function addStr(x){sq.str=Math.min(8,sq.str+x/sq.str**1.2)}
 // No hard size cap: you always keep growing, but past a soft ceiling for the level each gain shrinks.
 // Battles have a much higher ceiling than ordinary meals, so beating big hunters is how you get huge.
