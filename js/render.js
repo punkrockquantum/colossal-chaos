@@ -339,14 +339,14 @@ function drawHUDcanvas(){
 let hudCache='';
 function updateHUD(){
   const l=LV[level];
-  const key=[level,sq.str.toFixed(2),Math.round(sq.hp),Math.round(sq.en),Math.round(heat),sq.L.toFixed(3),matsHave].join();
+  const key=[level,sq.str.toFixed(2),Math.round(bulk()*100),Math.round(sq.hp),Math.round(sq.en),Math.round(heat),sq.L.toFixed(3),matsHave].join();
   if(key!==hudCache){
     hudCache=key;
     $('lvl').innerHTML=`${level+1}. ${l.name}<small>${l.depth}</small>`;
     $('miles').innerHTML=`<b>${l.miles.toLocaleString()} mi</b>to California`;
     $('hpb').style.width=clamp(sq.hp,0,100)+'%';$('enb').style.width=sq.en+'%';$('nzb').style.width=heat+'%';$('nz').classList.toggle('hot',heat>70);
     const gs=$('gSize');gs.textContent=`Size ${fmtLen(sq.L)} / ${l.target} m`;gs.className='goal'+(sq.L>=l.target?' ok':'');
-    const gm=$('gMat');gm.textContent=`${MAT[l.mat].pl} ${Math.min(matsHave,l.need)} / ${l.need}`;gm.className='goal'+(matsHave>=l.need?' ok':'');$('gStr').textContent=`Strength ×${sq.str.toFixed(2)}`;
+    const gm=$('gMat');gm.textContent=`${MAT[l.mat].pl} ${Math.min(matsHave,l.need)} / ${l.need}`;gm.className='goal'+(matsHave>=l.need?' ok':'');$('gAg').textContent=`Agility ${Math.round((1-.6*bulk())*100)}%`;$('gStr').textContent=`Strength ×${sq.str.toFixed(2)}`;
   }
   let eng=null,ed=1e9;
   for(const w of whales){const dd=hyp(w.x-sq.x,w.y-sq.y);if(w.st!=='leave'&&w.st!=='flee'&&dd<viewR*1.3&&dd<ed){ed=dd;eng=w}}

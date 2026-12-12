@@ -35,7 +35,7 @@ function startLevel(){
   const l=LV[level];
   hideCard();state='intro';
   card(`<p class="k">Level ${level+1} of 5 · ${l.depth}</p><h2>${l.name}</h2>
-   <ul><li><b>Grow</b> to ${l.target} m (now ${sq.L.toFixed(2)} m)</li><li><b>Collect</b> ${l.need} × ${MAT[l.mat].n}${l.mat==='amber'?' (drifting, or dropped by beaten whales)':''}</li><li><b>Builds</b> ${l.part}</li><li><b>Strength</b> ×${sq.str.toFixed(2)}: every meal raises it, beating bigger hunters raises it more</li></ul>
+   <ul><li><b>Grow</b> to ${l.target} m (now ${sq.L.toFixed(2)} m)</li><li><b>Collect</b> ${l.need} × ${MAT[l.mat].n}${l.mat==='amber'?' (drifting, or dropped by beaten whales)':''}</li><li><b>Builds</b> ${l.part}</li><li><b>Agility</b> ${Math.round((1-.6*bulk())*100)}%: the bigger you get, the slower you turn and dash, and the easier you are to hit</li><li><b>Strength</b> ×${sq.str.toFixed(2)}: every meal raises it, beating bigger hunters raises it more</li></ul>
    <p>${level===0?'Eat anything smaller than you. Red-ringed creatures are bigger: avoid them. When a sperm whale\'s clicks turn red, it is about to lunge. Double tap into it to fight back. Watch your Noise meter: dashing and growing big draw hunters to you.':'Sperm whales hunt more often from here on. The more noise you make, the more whales, sharks and rival squid come for you. Follow the glowing arrow to the next material.'}</p>`,
    [{t:'Swim',f:()=>{hideCard();beginPlay()}}]);
 }
@@ -97,8 +97,9 @@ document.addEventListener('visibilitychange',()=>{paused=document.hidden;if(AC){
 
 function dash(a){
   if(sq.dashCd>0)return;
-  if(sq.en<18){if(T-lastEnLow>1.5){toast('Jet is recharging');lastEnLow=T}return}
-  sq.en-=18;sq.dash=.45;sq.dashCd=.25;sq.ta=a;sq.a+=clamp(angDiff(sq.a,a),-1.2,1.2);sq.hitWhale=false;
+  const cost=18+16*bulk();
+  if(sq.en<cost){if(T-lastEnLow>1.5){toast('Jet is recharging');lastEnLow=T}return}
+  sq.en-=cost;sq.dash=.45-.1*bulk();sq.dashCd=.25;sq.ta=a;sq.a+=clamp(angDiff(sq.a,a),-1.2*(1-.6*bulk()),1.2*(1-.6*bulk()));sq.hitWhale=false;
   sfx.dash();
   for(let i=0;i<10;i++)parts.push({x:sq.x-Math.cos(sq.a)*sq.L*.05,y:sq.y-Math.sin(sq.a)*sq.L*.05,vx:-Math.cos(sq.a)*sq.L*rnd(.5,2)+rnd(-.3,.3)*sq.L,vy:-Math.sin(sq.a)*sq.L*rnd(.5,2)+rnd(-.3,.3)*sq.L,life:rnd(.5,1.1),max:1.1,r:sq.L*rnd(.01,.03),k:'bub'});
 }
@@ -115,7 +116,7 @@ function updateCam(dt,snap){
 }
 function damage(n,fromX,fromY,msg){
   if(sq.inv>0)return;
-  n/=(sq.str||1)**.35;sq.hp-=n;sfx.hurt();sq.inv=1.3;sq.hurt=.5;sq.lastHit=0;hurtFlash=.6;shake=.5;
+  n*=1+.6*bulk();n/=(sq.str||1)**.35;sq.hp-=n;sfx.hurt();sq.inv=1.3-.6*bulk();sq.hurt=.5;sq.lastHit=0;hurtFlash=.6;shake=.5;
   const a=Math.atan2(sq.y-fromY,sq.x-fromX);sq.kx=Math.cos(a)*sq.L*4;sq.ky=Math.sin(a)*sq.L*4;
   texts.push({x:sq.x,y:sq.y-sq.L*.3,t:'-'+Math.round(n),c:'#ff6a4d',life:1.2});
   for(let i=0;i<16;i++)inks.push({x:sq.x+rnd(-.1,.1)*sq.L,y:sq.y+rnd(-.1,.1)*sq.L,vx:rnd(-1,1)*sq.L*.8,vy:rnd(-1,1)*sq.L*.8,r:sq.L*rnd(.08,.18),life:rnd(2,3.5),max:3.5});
@@ -148,18 +149,19 @@ function update(dt){
   if(state!=='play')return;
   const L=sq.L,lv=LV[level],cruise=L*1.5;
   // squid
-  sq.a+=clamp(angDiff(sq.a,sq.ta),-(sq.dash>0?7:3.4)*dt,(sq.dash>0?7:3.4)*dt);
-  const tv=sq.dash>0?L*5.4:cruise;
+  const bk=bulk(),agil=1-.6*bk,tr=(sq.dash>0?7:3.4)*agil*dt;
+  sq.a+=clamp(angDiff(sq.a,sq.ta),-tr,tr);
+  const tv=sq.dash>0?L*(5.4-1.8*bk):cruise;
   sq.v=lerp(sq.v,tv,1-Math.exp(-dt*(sq.dash>0?14:3)));
   sq.x+=(Math.cos(sq.a)*sq.v+sq.kx)*dt;sq.y+=(Math.sin(sq.a)*sq.v+sq.ky)*dt;
   sq.kx*=Math.exp(-dt*4);sq.ky*=Math.exp(-dt*4);
   sq.dash-=dt;sq.dashCd-=dt;sq.inv-=dt;sq.hurt-=dt;sq.eat-=dt;sq.lastHit+=dt;
-  sq.en=Math.min(100,sq.en+16*dt);
+  sq.en=Math.min(100,sq.en+(16-7*bk)*dt);
   if(sq.lastHit>4&&heat<60)sq.hp=Math.min(100,sq.hp+3*dt);
   if(sq.hp<30){hbT-=dt;if(hbT<=0){hbT=.95;sfx.heart()}}
   // arms
   updArms(sq,dt);
-  const scx=sq.x+Math.cos(sq.a)*L*.12,scy=sq.y+Math.sin(sq.a)*L*.12,sR=L*.24;
+  const scx=sq.x+Math.cos(sq.a)*L*.12,scy=sq.y+Math.sin(sq.a)*L*.12,sR=L*(.24+.08*bk);
   // creatures
   if(creatures.length<32&&Math.random()<dt*4)spawnCreature(false);
   for(const c of creatures){
@@ -245,7 +247,7 @@ function updateWhale(w,dt,cruise,scx,scy,sR){
   if((w.air<=0||w.pat<=0)&&w.st!=='leave'&&w.st!=='charge'){w.st='leave';toast(w.air<=0?'The whale rises for air':'The whale gives up the hunt')}
   if(w.st==='hunt'){
     if(w.click<=0){w.click=d<w.len*2?.35:.7;sfx.click(.1);rings.push({x:w.x+Math.cos(w.a)*w.len*.5,y:w.y+Math.sin(w.a)*w.len*.5,a:w.a,r:0,sp:w.len*1.4,life:1,max:1,red:0})}
-    if(d<w.len*1.25&&Math.abs(angDiff(w.a,toS))<.6&&w.stun<=0){w.st='windup';w.stT=.75}
+    if(d<w.len*(1.25+.35*bulk())&&Math.abs(angDiff(w.a,toS))<.6&&w.stun<=0){w.st='windup';w.stT=.75}
   }else if(w.st==='windup'){
     sp=cruise*.35;turn=2.2;w.jaw=Math.min(1,w.jaw+dt*1.6);
     if(w.click<=0){w.click=.07;sfx.click(.16);rings.push({x:w.x+Math.cos(w.a)*w.len*.5,y:w.y+Math.sin(w.a)*w.len*.5,a:w.a,r:0,sp:w.len*1.8,life:.6,max:.6,red:1})}
@@ -308,7 +310,7 @@ function updatePred(c,dt,cruise,scx,scy,sR,d){
   c.stT-=dt;c.stun-=dt;c.hitCd-=dt;c.flash-=dt;c.give-=dt*(d>sq.L*8?1.5:heat>50?.25:.8);
   let ta=toS,sp=cruise*(.7+heat/400),turn=2.2;
   if(c.st==='stalk'){
-    if(d<c.len*1.1+sq.L*.8&&Math.abs(angDiff(c.a,toS))<.5&&c.stun<=0){c.st='windup';c.stT=.55-heat/500;sfx.warn()}
+    if(d<c.len*1.1+sq.L*(.8+.7*bulk())&&Math.abs(angDiff(c.a,toS))<.5+.25*bulk()&&c.stun<=0){c.st='windup';c.stT=.55-heat/500;sfx.warn()}
     if(c.give<=0&&d>viewR*.8)c.st='leave';
   }else if(c.st==='windup'){sp=cruise*.3;turn=3.5;if(c.stT<=0){c.st='lunge';c.stT=.6;c.ca=toS}}
   else if(c.st==='lunge'){
@@ -346,6 +348,8 @@ function updatePred(c,dt,cruise,scx,scy,sR,d){
     }else if(c.hp<c.maxhp*.25&&Math.random()<.5){c.st='flee';toast(`The ${n} retreats`)}
   }else{const a=Math.atan2(scy-py,scx-px);sq.x+=Math.cos(a)*(br+sR-bd);sq.y+=Math.sin(a)*(br+sR-bd)}
 }
+// Bulk: 0 for a 30 cm hatchling, 1 at about 21 m. Bigger means clumsier and easier to hit.
+function bulk(){return clamp(Math.log(sq.L/.3)/Math.log(70),0,1)}
 function addStr(x){sq.str=Math.min(4,sq.str+x/sq.str**1.5)}
 function grow(a2,battle){const t=LV[level].target,cap=t*(battle?1.7:1.45),k=sq.L>=t&&!battle?.6:1;sq.L=Math.max(sq.L,Math.min(cap,Math.sqrt(sq.L*sq.L+a2*k)))}
 function fmtLen(m){return m<1?(m*100).toFixed(1)+' cm':m.toFixed(2)+' m'}

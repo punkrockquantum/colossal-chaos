@@ -17,6 +17,14 @@ python3 -m http.server 8000 --bind 0.0.0.0     # or: npm start
 
 Opening `index.html` straight from disk also works in most browsers.
 
+### Single-file version
+
+```sh
+npm run build
+```
+
+This writes `dist/colossal-squid.html`, one self-contained file with all the CSS and JavaScript inlined. Double-click it to play offline, or send it to your phone and open it there.
+
 ## Controls
 
 | Gesture | Action |
@@ -27,6 +35,7 @@ Opening `index.html` straight from disk also works in most browsers.
 ## How it plays
 
 - **Grow.** Eat anything smaller than you. Every meal makes you bigger and adds a little **Strength**. Creatures with a red ring are bigger than you. Each cleared level gives you a 25% growth spurt.
+- **Size has a cost.** The bigger you get, the lower your **Agility**. You turn more slowly, dashes are shorter, slower and use more jet, the jet recharges more slowly, and you're an easier target: hunters strike from further away and their hits land harder.
 - **Noise.** Dashing and being big raise the Noise meter. Noise draws sperm whales, sharks and giant squid to you sooner and in greater numbers, and makes them faster and quicker to lunge. The bigger you get, the more hunters can be after you at once: up to 2 in the first level, rising to 6 in the last.
 - **Battles.** Hunters stalk you, flash red, then lunge. Dash into them to hit them, and hit them mid-lunge for a counter. Beating something bigger than you feeds you more and raises your **Strength**, which multiplies your damage and reduces the damage you take. If you lose, it's game over and the level restarts from the beginning.
 - **Build the suit.** Each level asks you to reach a size and collect a material, which builds one part of your land suit:
@@ -52,6 +61,7 @@ Finish level 5 to reach the beach. Progress saves in the browser between levels.
 | `js/game.js` | State, saving, UI cards, spawning, input, simulation, whale and predator AI |
 | `js/render.js` | All drawing: background, squid, creatures, whales, materials, HUD, beach ending |
 | `js/main.js` | Main loop, title screen, start buttons, test hook |
+| `tools/build.js` | Bundles everything into `dist/colossal-squid.html` |
 | `tests/smoke.js` | Headless bot that plays the game and fails on errors |
 
 The scripts are classic (non-module) scripts loaded in order, and they share one global scope.
