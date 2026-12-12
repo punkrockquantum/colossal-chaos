@@ -1,0 +1,71 @@
+// Headless smoke test: serves the game, plays it with a simple bot on a
+// phone-sized viewport at 4x speed, and fails on any page error or if the
+// bot cannot clear the first level.
+// Usage: npm test            (needs Playwright with Chromium installed)
+//        TICKS=1200 npm test (play longer)
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { chromium, devices } = require('playwright');
+
+const ROOT = path.join(__dirname, '..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const TICKS = Number(process.env.TICKS || 500);
+
+const server = http.createServer((req, res) => {
+  const p = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html'));
+  if (!p.startsWith(ROOT) || !fs.existsSync(p)) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream' });
+  fs.createReadStream(p).pipe(res);
+});
+
+(async () => {
+  await new Promise(r => server.listen(0, r));
+  const url = `http://localhost:${server.address().port}/`;
+  const browser = await chromium.launch();
+  const page = await (await browser.newContext({ ...devices['iPhone 13'] })).newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error' && !/fonts\.g/.test(m.text())) errors.push(m.text()); });
+
+  await page.goto(url);
+  await page.tap('#startBtn');
+  await page.click('#msgCard .btn');
+  await page.evaluate(() => { __game.spd = 4; });
+
+  let levelsCleared = 0, deaths = 0;
+  for (let tick = 0; tick < TICKS && !errors.length; tick++) {
+    const st = await page.evaluate(() => {
+      const g = __game, s = g.sq;
+      if (g.state !== 'play') return g.state;
+      const threats = [...g.whales, ...g.creatures.filter(c => c.pred)];
+      for (const w of threats) {
+        const d = Math.hypot(w.x - s.x, w.y - s.y);
+        if (['windup', 'charge', 'lunge'].includes(w.st) && d < w.len * 1.6) {
+          g.steer(Math.atan2(w.y - s.y, w.x - s.x), true); return 'play';
+        }
+      }
+      let tgt = null, bd = Infinity;
+      for (const c of g.creatures) if (c.len < s.L * .8) { const d = Math.hypot(c.x - s.x, c.y - s.y); if (d < bd) { bd = d; tgt = c; } }
+      for (const m of g.mats) { const d = Math.hypot(m.x - s.x, m.y - s.y); if (d < bd * 2 || !tgt) { bd = d; tgt = m; } }
+      if (tgt) g.steer(Math.atan2(tgt.y - s.y, tgt.x - s.x), bd < s.L * 1.5 && s.en > 50);
+      return 'play';
+    });
+    if (st === 'done' || st === 'dead' || st === 'win') {
+      if (st === 'done') levelsCleared++;
+      if (st === 'dead') deaths++;
+      if (st === 'win') { levelsCleared++; break; }
+      await page.click('#msgCard .btn');
+      if (st === 'done') { await page.waitForTimeout(100); await page.click('#msgCard .btn'); }
+      await page.evaluate(() => { __game.spd = 4; });
+    }
+    await page.waitForTimeout(100);
+  }
+  await browser.close();
+  server.close();
+
+  console.log(`levels cleared: ${levelsCleared}, deaths: ${deaths}`);
+  if (errors.length) { console.error('Page errors:\n' + errors.join('\n')); process.exit(1); }
+  if (!levelsCleared) { console.error('Bot did not clear the first level'); process.exit(1); }
+  console.log('OK');
+})().catch(e => { console.error(e); process.exit(1); });

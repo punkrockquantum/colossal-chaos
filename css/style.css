@@ -1,0 +1,47 @@
+:root{color-scheme:dark;--ink:#eef6f7;--coral:#ff6a4d;--foam:#9fe7e4;--deep:#01040a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--deep);color:var(--ink);overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;font:16px/1.45 Barlow,system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#hud{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 10px) 0 calc(env(safe-area-inset-left) + 10px);pointer-events:none;display:none;text-shadow:0 1px 3px #000a}
+#hud .row{display:flex;align-items:center;gap:8px;justify-content:space-between}
+#lvl{font:700 18px/1.1 'Barlow Condensed',sans-serif;letter-spacing:.02em}
+#lvl small{display:block;font:600 13px Barlow;opacity:.75}
+#miles{font:600 13px Barlow;opacity:.85;text-align:right}
+#miles b{font:700 18px 'Barlow Condensed';color:var(--foam);display:block}
+.bars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.bar{position:relative;height:16px;border-radius:9px;background:#0009;overflow:hidden;border:1px solid #ffffff22}
+.bar i{position:absolute;inset:0 auto 0 0;width:100%;background:linear-gradient(90deg,#c22d1f,#ff6a4d);border-radius:9px}
+.bar.en i{background:linear-gradient(90deg,#1b8a92,#9fe7e4)}
+.bar.nz i{background:linear-gradient(90deg,#8a5a10,#ffc44a);transition:width .2s}
+.bar.nz.hot{border-color:#ffc44a;animation:hot .6s ease-in-out infinite alternate}
+@keyframes hot{to{box-shadow:0 0 10px #ffc44a}}
+@media(prefers-reduced-motion:reduce){.bar.nz.hot{animation:none}}
+.bar span{position:relative;display:block;font:600 11px/15px Barlow;padding-left:8px}
+.goals{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+.goal{background:#0008;border:1px solid #ffffff1f;border-radius:20px;padding:3px 10px;font:600 13px Barlow}
+.goal.ok{border-color:#9fe7e4;color:#9fe7e4}
+#boss{margin:6px auto 0;max-width:320px;display:none;text-align:center;font:700 13px 'Barlow Condensed';letter-spacing:.04em}
+#boss .bar i{background:linear-gradient(90deg,#6b625c,#d8cfc6)}
+#aud{position:fixed;right:calc(env(safe-area-inset-right) + 10px);bottom:calc(env(safe-area-inset-bottom) + 10px);display:none;gap:8px}
+#aud button{min-height:44px;min-width:44px;padding:0 12px;border-radius:22px;border:1px solid #ffffff33;background:#0008;color:var(--ink);font:600 13px Barlow}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px);background:radial-gradient(ellipse at 50% 40%,#04142a99,#01040ae6);overflow:auto}
+.ov.on{display:flex}
+.card{width:100%;max-width:430px;text-align:center}
+.card h1{font:700 clamp(40px,12vw,58px)/1 'Barlow Condensed',sans-serif;margin:0 0 4px;letter-spacing:.01em}
+.card h1 em{font-style:normal;color:var(--coral)}
+.card h2{font:700 34px/1.05 'Barlow Condensed',sans-serif;margin:0 0 6px}
+.card .k{font:600 14px Barlow;color:var(--foam);margin:0 0 10px}
+.card p{margin:8px 0;opacity:.9}
+.card ul{list-style:none;padding:0;margin:12px 0;text-align:left;display:grid;gap:6px}
+.card li{background:#ffffff0d;border:1px solid #ffffff14;border-radius:10px;padding:8px 12px}
+.card li b{color:var(--foam)}
+.card li.done{border-color:#9fe7e466}
+.card li.done b{color:var(--coral)}
+.btn{display:block;width:100%;min-height:52px;margin-top:12px;border:0;border-radius:26px;background:var(--coral);color:#1a0300;font:700 22px 'Barlow Condensed',sans-serif;letter-spacing:.03em;cursor:pointer}
+.btn.alt{background:#ffffff14;color:var(--ink);border:1px solid #ffffff33}
+.btn:focus-visible,#aud button:focus-visible{outline:3px solid var(--foam);outline-offset:2px}
+.how{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:14px 0}
+.how div{background:#ffffff0d;border-radius:12px;padding:10px;font-size:14px}
+.how b{display:block;font:700 18px 'Barlow Condensed';color:var(--foam)}
+.ov.end{align-items:flex-end;background:linear-gradient(#0000 40%,#1a0c06d9)}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 70px);transform:translateX(-50%);background:#000b;border:1px solid #ffffff22;border-radius:20px;padding:8px 16px;font:600 14px Barlow;pointer-events:none;opacity:0;transition:opacity .3s;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}

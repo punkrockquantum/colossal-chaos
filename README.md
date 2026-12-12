@@ -1,2 +1,69 @@
 # squids-have-feelings-too
-Colossal Squid Game
+
+**Colossal: squid to California**: a mobile web game where you are a colossal squid. You hatch 30 cm long in the abyss, eat your way up the food chain, fight off sperm whales, sharks and giant squid, and build a suit that lets you walk out of the sea onto a California beach.
+
+It's plain HTML, CSS and JavaScript drawn on a canvas, with no build step, no dependencies and no image or audio files. All the art is drawn in code and all the sound is synthesized with the Web Audio API.
+
+## Play it
+
+Serve the folder with any static web server:
+
+```sh
+python3 -m http.server 8000 --bind 0.0.0.0     # or: npm start
+```
+
+- **On this computer:** open http://localhost:8000
+- **On your phone:** connect it to the same Wi-Fi and open `http://<your-computer's-local-IP>:8000`. On macOS, `ipconfig getifaddr en0` prints that IP.
+
+Opening `index.html` straight from disk also works in most browsers.
+
+## Controls
+
+| Gesture | Action |
+| --- | --- |
+| Tap | Swim toward where you tapped |
+| Double tap | Jet-dash: strike prey, sharks, rival squid or whales |
+
+## How it plays
+
+- **Grow.** Eat anything smaller than you. Creatures with a red ring are bigger than you. Each cleared level gives you a 25% growth spurt.
+- **Noise.** Dashing and being big raise the Noise meter. Noise draws sperm whales, sharks and giant squid to you sooner and in greater numbers.
+- **Battles.** Hunters stalk you, flash red, then lunge. Dash into them to hit them, and hit them mid-lunge for a counter. Beating something bigger than you feeds you more and raises your **Strength**, which multiplies your damage and reduces the damage you take. If you lose, it's game over and the level restarts from the beginning.
+- **Build the suit.** Each level asks you to reach a size and collect a material, which builds one part of your land suit:
+
+| # | Zone | Material | Suit part |
+| --- | --- | --- | --- |
+| 1 | The Abyss, 3,000 m | Abyssal pearls | Pressure Dome |
+| 2 | Midnight Zone, 1,500 m | Shipwreck brass | Brass Exo-Frame |
+| 3 | Twilight Zone, 500 m | Glass-sponge silica | Moisture-Seal Visor |
+| 4 | Open Pacific, 120 m | Ambergris (also dropped by beaten whales) | Hydro-Gel Mantle Tank |
+| 5 | California Kelp Forest, 25 m | Giant kelp fiber | Tentacle Walkers |
+
+Finish level 5 to reach the beach. Progress saves in the browser between levels.
+
+## Code layout
+
+| File | What's in it |
+| --- | --- |
+| `index.html` | Markup for the HUD, title screen and dialog cards |
+| `css/style.css` | Styles |
+| `js/core.js` | Canvas setup, math helpers, level, material and species data |
+| `js/audio.js` | Web Audio engine: generative music per zone, battle layer, sound effects |
+| `js/game.js` | State, saving, UI cards, spawning, input, simulation, whale and predator AI |
+| `js/render.js` | All drawing: background, squid, creatures, whales, materials, HUD, beach ending |
+| `js/main.js` | Main loop, title screen, start buttons, test hook |
+| `tests/smoke.js` | Headless bot that plays the game and fails on errors |
+
+The scripts are classic (non-module) scripts loaded in order, and they share one global scope.
+
+Most tuning lives in `js/core.js`. The `LV` array sets each level's size target, material, whale timing and darkness. `SP` lists the creature species, and `PRED` lists the hunters each level can send.
+
+## Test
+
+```sh
+npm install
+npx playwright install chromium
+npm test
+```
+
+The smoke test starts a local server and plays the game on an iPhone-sized viewport at 4× speed using `window.__game`. It fails on any page error, or if the bot can't clear the first level.

@@ -1,0 +1,13 @@
+{
+  "name": "squids-have-feelings-too",
+  "version": "1.0.0",
+  "description": "Colossal: squid to California — a mobile web game about a colossal squid growing up and escaping the sea",
+  "private": true,
+  "scripts": {
+    "start": "python3 -m http.server 8000 --bind 0.0.0.0",
+    "test": "node tests/smoke.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.47.0"
+  }
+}
