@@ -45,18 +45,18 @@ function beginPlay(){
   for(const a of sq.arms)for(const p of a.p){p.x=sq.x-.3*sq.L;p.y=sq.y}
   whaleTimer=LV[level].whale[1];heat=0;predTimer=14;grab=null;slowmo=0;snatches=[];sq.hold=null;resetAbilities();
   cam.view=sq.L*6.5;updateCam(0,true);
-  for(let i=0;i<14;i++)spawnCreature(true);
+  for(let i=0;i<28;i++)spawnCreature(true);
   $('hud').style.display='block';$('aud').style.display='flex';$('abil').style.display='flex';
 }
 
 /* ---------- spawning ---------- */
 function spawnCreature(near){
   const L=sq.L;
-  const c=Object.entries(SP).filter(([k,s])=>s.lv.includes(level)&&s.max>=L*.12&&s.min<=L*1.6);
+  const c=Object.entries(SP).filter(([k,s])=>s.lv.includes(level)&&s.max>=L*.08&&s.min<=L*1.6);
   if(!c.length)return;
   const [k,s]=c[Math.random()*c.length|0];
-  const lo=Math.max(s.min,L*.1),hi=Math.min(s.max,L*1.8);if(lo>hi)return;
-  let len=(Math.random()<.72&&lo<L*.7)?rnd(lo,Math.min(hi,L*.7)):rnd(lo,hi);
+  const lo=Math.max(s.min,L*.08),hi=Math.min(s.max,L*1.8);if(lo>hi)return;
+  let len=(Math.random()<.8&&lo<L*.7)?rnd(Math.max(lo,Math.min(L*.3,hi*.5)),Math.min(hi,L*.7)):rnd(lo,hi);
   if(s.hostile&&len>L*.85){if(lo>L*.75)return;len=rnd(lo,L*.75)}
   const a=rnd(0,TAU),d=near?rnd(viewR*.45,viewR*1.3):rnd(viewR*.85,viewR*1.4);
   const x=sq.x+Math.cos(a)*d,y=sq.y+Math.sin(a)*d,n=s.school?ri(s.school[0],s.school[1]):1,dir=rnd(0,TAU);
@@ -169,7 +169,7 @@ function update(dt){
   updArms(sq,dt);updateHold(dt);updateAbil(dt);
   const scx=sq.x+Math.cos(sq.a)*L*.12,scy=sq.y+Math.sin(sq.a)*L*.12,sR=L*(.24+.08*bk);
   // creatures
-  if(creatures.length<32&&Math.random()<dt*4)spawnCreature(false);
+  if(creatures.length<60&&Math.random()<dt*9)spawnCreature(false);
   for(const c of creatures){
     c.t+=dt;c.cd-=dt;
     const dx=sq.x-c.x,dy=sq.y-c.y,d=hyp(dx,dy),edible=c.len<L*.8,host=c.s.hostile&&c.len>=L*.8;
@@ -300,7 +300,7 @@ function updateWhale(w,dt,cruise,scx,scy,sR){
   }
 }
 function whaleDefeated(w){
-        const old=sq.L,ratio=w.len/sq.L;w.st='flee';sq.hp=Math.min(100,sq.hp+40);grow(sq.L*sq.L*.1*ratio*ratio,true);addStr(.06*ratio**1.5);healInj(.35);toast('You drove off the sperm whale!');sfx.victory();
+        const old=sq.L,ratio=w.len/sq.L;w.st='flee';sq.hp=Math.min(100,sq.hp+40);grow(sq.L*sq.L*.15*ratio*ratio,true);addStr(.12*ratio**1.5);healInj(.35);toast('You drove off the sperm whale!');sfx.victory();
         texts.push({x:sq.x,y:sq.y-sq.L*.5,t:`+${fmtLen(sq.L-old)} · Strength ×${sq.str.toFixed(2)}`,c:'#9fe7e4',life:2.2});
         texts.push({x:w.x,y:w.y,t:'Whale defeated',c:'#ffd27a',life:2});
         if(LV[level].mat==='amber'&&matsHave<LV[level].need)mats.push({x:w.x,y:w.y,type:'amber',t:0,drop:1});
@@ -357,7 +357,7 @@ function updatePred(c,dt,cruise,scx,scy,sR,d){
 }
 function predDefeated(c){
       const n=c.s.n,ratio=c.len/sq.L,old=sq.L;c.dead=1;
-      grow(sq.L*sq.L*.18*ratio*ratio,true);addStr(.06*ratio**1.5);healInj(.15+.1*ratio);sq.hp=Math.min(100,sq.hp+30+15*Math.max(0,ratio-1));sfx.victory();
+      grow(sq.L*sq.L*.25*ratio*ratio,true);addStr(.12*ratio**1.5);healInj(.15+.1*ratio);sq.hp=Math.min(100,sq.hp+30+15*Math.max(0,ratio-1));sfx.victory();
       toast(ratio>1.8?`You defeated a ${n} ${ratio.toFixed(1)}× your size!`:`You beat the ${n} and ate it!`);
       texts.push({x:c.x,y:c.y,t:'Victory',c:'#ffd27a',life:2});texts.push({x:sq.x,y:sq.y-sq.L*.5,t:`+${fmtLen(sq.L-old)} · Strength ×${sq.str.toFixed(2)}`,c:'#9fe7e4',life:2.2});
 }
@@ -366,7 +366,7 @@ function bulk(){return clamp(Math.log(sq.L/.3)/Math.log(70),0,1)}
 function addStr(x){sq.str=Math.min(8,sq.str+x/sq.str**1.2)}
 // No hard size cap: you always keep growing, but past a soft ceiling for the level each gain shrinks.
 // Battles have a much higher ceiling than ordinary meals, so beating big hunters is how you get huge.
-function grow(a2,battle){const M=LV[level].target*(battle?1.4:1.1),k=1/(1+(sq.L/M)**5);sq.L=Math.sqrt(sq.L*sq.L+a2*k)}
+function grow(a2,battle){const M=LV[level].target*(battle?1.8:1.35),k=1/(1+(sq.L/M)**5);sq.L=Math.sqrt(sq.L*sq.L+a2*k)}
 function hideHud(){for(const id of['hud','aud','abil'])$(id).style.display='none'}
 function abilityCard(){const got=ABIL.filter(a=>a.lv<=level);if(!got.length)return '';const nw=got.find(a=>a.lv===level),old=got.filter(a=>a!==nw);return`<p class="k">Abilities</p><ul>${nw?`<li class="new"><b>New: ${nw.name}</b>${nw.passive?' (always on)':''}. ${nw.desc}</li>`:''}${old.length?`<li><b>Also yours</b> ${old.map(a=>a.name).join(', ')}</li>`:''}</ul>`}
 function fmtLen(m){return m<1?(m*100).toFixed(1)+' cm':m.toFixed(2)+' m'}

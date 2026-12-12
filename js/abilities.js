@@ -73,7 +73,7 @@ function startHold(c){
 function finishHold(){
   const h=sq.hold;if(!h)return;sq.hold=null;
   const c=h.c,len=h.len0,L=sq.L,old=L,r=len/L;
-  grow(3.2*len*len);sq.hp=Math.min(100,sq.hp+6+r*10);healInj(.02+.05*r);addStr(.004+.012*r);sfx.eat(r);
+  grow(4.5*len*len);sq.hp=Math.min(100,sq.hp+6+r*10);healInj(.02+.05*r);addStr(.01+.03*r);sfx.eat(r);
   texts.push({x:c.x,y:c.y,t:'+'+fmtLen(sq.L-old),c:'#9fe7e4',life:1});
   for(let i=0;i<6;i++)parts.push({x:c.x,y:c.y,vx:rnd(-1,1)*len,vy:rnd(-1,1)*len,life:.6,max:.6,r:len*.08,k:'bit'});
 }
