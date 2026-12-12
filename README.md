@@ -26,8 +26,8 @@ Opening `index.html` straight from disk also works in most browsers.
 
 ## How it plays
 
-- **Grow.** Eat anything smaller than you. Creatures with a red ring are bigger than you. Each cleared level gives you a 25% growth spurt.
-- **Noise.** Dashing and being big raise the Noise meter. Noise draws sperm whales, sharks and giant squid to you sooner and in greater numbers.
+- **Grow.** Eat anything smaller than you. Every meal makes you bigger and adds a little **Strength**. Creatures with a red ring are bigger than you. Each cleared level gives you a 25% growth spurt.
+- **Noise.** Dashing and being big raise the Noise meter. Noise draws sperm whales, sharks and giant squid to you sooner and in greater numbers, and makes them faster and quicker to lunge. The bigger you get, the more hunters can be after you at once: up to 2 in the first level, rising to 6 in the last.
 - **Battles.** Hunters stalk you, flash red, then lunge. Dash into them to hit them, and hit them mid-lunge for a counter. Beating something bigger than you feeds you more and raises your **Strength**, which multiplies your damage and reduces the damage you take. If you lose, it's game over and the level restarts from the beginning.
 - **Build the suit.** Each level asks you to reach a size and collect a material, which builds one part of your land suit:
 

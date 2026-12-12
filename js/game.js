@@ -35,7 +35,7 @@ function startLevel(){
   const l=LV[level];
   hideCard();state='intro';
   card(`<p class="k">Level ${level+1} of 5 · ${l.depth}</p><h2>${l.name}</h2>
-   <ul><li><b>Grow</b> to ${l.target} m (now ${sq.L.toFixed(2)} m)</li><li><b>Collect</b> ${l.need} × ${MAT[l.mat].n}${l.mat==='amber'?' (drifting, or dropped by beaten whales)':''}</li><li><b>Builds</b> ${l.part}</li><li><b>Strength</b> ×${sq.str.toFixed(2)}: beat bigger hunters to raise it</li></ul>
+   <ul><li><b>Grow</b> to ${l.target} m (now ${sq.L.toFixed(2)} m)</li><li><b>Collect</b> ${l.need} × ${MAT[l.mat].n}${l.mat==='amber'?' (drifting, or dropped by beaten whales)':''}</li><li><b>Builds</b> ${l.part}</li><li><b>Strength</b> ×${sq.str.toFixed(2)}: every meal raises it, beating bigger hunters raises it more</li></ul>
    <p>${level===0?'Eat anything smaller than you. Red-ringed creatures are bigger: avoid them. When a sperm whale\'s clicks turn red, it is about to lunge. Double tap into it to fight back. Watch your Noise meter: dashing and growing big draw hunters to you.':'Sperm whales hunt more often from here on. The more noise you make, the more whales, sharks and rival squid come for you. Follow the glowing arrow to the next material.'}</p>`,
    [{t:'Swim',f:()=>{hideCard();beginPlay()}}]);
 }
@@ -115,7 +115,7 @@ function updateCam(dt,snap){
 }
 function damage(n,fromX,fromY,msg){
   if(sq.inv>0)return;
-  n/=Math.sqrt(sq.str||1);sq.hp-=n;sfx.hurt();sq.inv=1.3;sq.hurt=.5;sq.lastHit=0;hurtFlash=.6;shake=.5;
+  n/=(sq.str||1)**.35;sq.hp-=n;sfx.hurt();sq.inv=1.3;sq.hurt=.5;sq.lastHit=0;hurtFlash=.6;shake=.5;
   const a=Math.atan2(sq.y-fromY,sq.x-fromX);sq.kx=Math.cos(a)*sq.L*4;sq.ky=Math.sin(a)*sq.L*4;
   texts.push({x:sq.x,y:sq.y-sq.L*.3,t:'-'+Math.round(n),c:'#ff6a4d',life:1.2});
   for(let i=0;i<16;i++)inks.push({x:sq.x+rnd(-.1,.1)*sq.L,y:sq.y+rnd(-.1,.1)*sq.L,vx:rnd(-1,1)*sq.L*.8,vy:rnd(-1,1)*sq.L*.8,r:sq.L*rnd(.08,.18),life:rnd(2,3.5),max:3.5});
@@ -135,7 +135,7 @@ function levelDone(){
       [{t:'Play again',f:()=>{$('msg').classList.remove('end');hideCard();level=0;suit=0;sq=newSquid(.3);setSong(0);startLevel()}}])},5200);
     return;
   }
-  const preL=sq.L;sq.L*=1.25;sq.str=Math.min(3,sq.str+.1);setTimeout(()=>sfx.spurt(),900);
+  const preL=sq.L;sq.L*=1.25;addStr(.15);setTimeout(()=>sfx.spurt(),900);
   level++;save();
   card(`<p class="k">${l.name} cleared · ${LV[level].miles.toLocaleString()} miles to California</p><h2>${l.part} built</h2><p>${l.partD}</p><p><b>Growth spurt:</b> ${fmtLen(preL)} → ${fmtLen(sq.L)} · Strength ×${sq.str.toFixed(2)}</p><ul>${suitList()}</ul>`,
     [{t:'Rise to the '+LV[level].name,f:()=>{hideCard();startLevel()}}]);
@@ -155,7 +155,7 @@ function update(dt){
   sq.kx*=Math.exp(-dt*4);sq.ky*=Math.exp(-dt*4);
   sq.dash-=dt;sq.dashCd-=dt;sq.inv-=dt;sq.hurt-=dt;sq.eat-=dt;sq.lastHit+=dt;
   sq.en=Math.min(100,sq.en+16*dt);
-  if(sq.lastHit>4)sq.hp=Math.min(100,sq.hp+3*dt);
+  if(sq.lastHit>4&&heat<60)sq.hp=Math.min(100,sq.hp+3*dt);
   if(sq.hp<30){hbT-=dt;if(hbT<=0){hbT=.95;sfx.heart()}}
   // arms
   updArms(sq,dt);
@@ -181,7 +181,7 @@ function update(dt){
     const cr=c.len*RAD[c.s.kind],cd=hyp(c.x-scx,c.y-scy);
     if(cd<sR+cr){
       if(edible){
-        c.dead=1;const old=L;grow(1.4*c.len*c.len);sq.hp=Math.min(100,sq.hp+4+c.len/L*8);sq.eat=.35;sfx.eat(c.len/L);
+        c.dead=1;const old=L;grow(2.4*c.len*c.len);sq.hp=Math.min(100,sq.hp+6+c.len/L*10);addStr(.004+.012*c.len/L);sq.eat=.35;sfx.eat(c.len/L);
         texts.push({x:c.x,y:c.y,t:'+'+fmtLen(sq.L-old),c:'#9fe7e4',life:1});
         for(let i=0;i<6;i++)parts.push({x:c.x,y:c.y,vx:rnd(-1,1)*c.len,vy:rnd(-1,1)*c.len,life:.6,max:.6,r:c.len*.08,k:'bit'});
       }else if(host&&c.cd<=0&&sq.dash<=0){c.cd=1.6;damage(10+level*2,c.x,c.y,'Bitten by a shark');sfx.bite()}
@@ -200,13 +200,13 @@ function update(dt){
   mats=mats.filter(m=>!m.dead);
   // whales
   const sizeR=clamp(sq.L/lv.target,0,1.2);
-  if(sq.dash>0)heat+=75*dt;
-  heat+=(25*sizeR+4*level-heat)*(1-Math.exp(-dt*.22));heat=clamp(heat,0,100);
+  if(sq.dash>0)heat+=(95+level*10)*dt;
+  heat+=(30*sizeR+7*level-heat)*(1-Math.exp(-dt*.15));heat=clamp(heat,0,100);
   if(heat>70&&T-heatWarn>20){heatWarn=T;toast('Your thrashing is drawing hunters!')}
-  predTimer-=dt*(.25+heat/30);
-  if(predTimer<=0){predTimer=rnd(12,18);if(creatures.filter(c=>c.pred&&c.st!=='leave'&&c.st!=='flee').length<Math.min(level>=2?3:2,1+Math.floor(heat/40)))spawnPredator()}
-  whaleTimer-=dt*(.6+heat/40);
-  if(whaleTimer<=0){whaleTimer=lv.whale[2]*rnd(.8,1.2);if(whales.filter(w=>w.st!=='leave').length<lv.whale[0]+(level>=1&&heat>85?1:0))spawnWhale()}
+  predTimer-=dt*(.25+heat/28)*(.6+sizeR*.8);
+  if(predTimer<=0){predTimer=rnd(10,15);if(creatures.filter(c=>c.pred&&c.st!=='leave'&&c.st!=='flee').length<Math.min(2+level,1+Math.floor(heat/30)+Math.floor(sizeR*1.5)))spawnPredator()}
+  whaleTimer-=dt*(.6+heat/40)*(.7+sizeR*.6);
+  if(whaleTimer<=0){whaleTimer=lv.whale[2]*rnd(.8,1.2);if(whales.filter(w=>w.st!=='leave').length<lv.whale[0]+(level>=1&&heat>70?1:0)+(level>=3&&heat>90?1:0))spawnWhale()}
   for(const w of whales)updateWhale(w,dt,cruise,scx,scy,sR);
   whales=whales.filter(w=>!w.dead);
   // fx
@@ -287,7 +287,7 @@ function updateWhale(w,dt,cruise,scx,scy,sR){
       const a=Math.atan2(scy-py,scx-px);sq.kx=Math.cos(a)*sq.L*3;sq.ky=Math.sin(a)*sq.L*3;sq.dash=0;sq.inv=Math.max(sq.inv,.5);
       for(let i=0;i<12;i++)parts.push({x:px,y:py,vx:rnd(-1,1)*sq.L,vy:rnd(-1,1)*sq.L,life:.7,max:.7,r:sq.L*.03,k:'bit'});
       if(w.hp<=0){
-        const old=sq.L;w.st='flee';sq.hp=Math.min(100,sq.hp+40);grow(sq.L*sq.L*.35,true);sq.str=Math.min(3,sq.str+.25);toast('You drove off the sperm whale!');sfx.victory();
+        const old=sq.L;w.st='flee';sq.hp=Math.min(100,sq.hp+40);grow(sq.L*sq.L*.35,true);addStr(.15);toast('You drove off the sperm whale!');sfx.victory();
         texts.push({x:sq.x,y:sq.y-sq.L*.5,t:`+${fmtLen(sq.L-old)} · Strength ×${sq.str.toFixed(2)}`,c:'#9fe7e4',life:2.2});
         texts.push({x:w.x,y:w.y,t:'Whale defeated',c:'#ffd27a',life:2});
         if(LV[level].mat==='amber'&&matsHave<LV[level].need)mats.push({x:w.x,y:w.y,type:'amber',t:0,drop:1});
@@ -295,7 +295,7 @@ function updateWhale(w,dt,cruise,scx,scy,sR){
     }else{const a=Math.atan2(scy-py,scx-px);sq.x+=Math.cos(a)*(br+sR-bd);sq.y+=Math.sin(a)*(br+sR-bd)}
   }
 }
-function initPred(c){c.pred=1;c.maxhp=c.hp=35*(c.len/sq.L)+12*level;c.st='stalk';c.stT=0;c.stun=0;c.hitCd=0;c.flash=0;c.give=rnd(25,40)}
+function initPred(c){c.pred=1;c.maxhp=c.hp=(35*(c.len/sq.L)+12*level)*(.6+.4*sq.str);c.st='stalk';c.stT=0;c.stun=0;c.hitCd=0;c.flash=0;c.give=rnd(25,40)}
 function spawnPredator(){
   const k=PRED[level][Math.random()*PRED[level].length|0],s=SP[k];
   const big=k==='rival',len=sq.L*(big?rnd(2.2,3.2):rnd(1.05,1.5)),a=rnd(0,TAU),d=viewR*rnd(1.1,1.4)+(big?len*.5:0);
@@ -305,17 +305,17 @@ function spawnPredator(){
 }
 function updatePred(c,dt,cruise,scx,scy,sR,d){
   const toS=Math.atan2(sq.y-c.y,sq.x-c.x),n=c.s.n;
-  c.stT-=dt;c.stun-=dt;c.hitCd-=dt;c.flash-=dt;c.give-=dt*(d>sq.L*6?2:heat>60?.4:1);
-  let ta=toS,sp=cruise*(.68+heat/700),turn=2.2;
+  c.stT-=dt;c.stun-=dt;c.hitCd-=dt;c.flash-=dt;c.give-=dt*(d>sq.L*8?1.5:heat>50?.25:.8);
+  let ta=toS,sp=cruise*(.7+heat/400),turn=2.2;
   if(c.st==='stalk'){
-    if(d<c.len*1.1+sq.L*.8&&Math.abs(angDiff(c.a,toS))<.5&&c.stun<=0){c.st='windup';c.stT=.55;sfx.warn()}
+    if(d<c.len*1.1+sq.L*.8&&Math.abs(angDiff(c.a,toS))<.5&&c.stun<=0){c.st='windup';c.stT=.55-heat/500;sfx.warn()}
     if(c.give<=0&&d>viewR*.8)c.st='leave';
   }else if(c.st==='windup'){sp=cruise*.3;turn=3.5;if(c.stT<=0){c.st='lunge';c.stT=.6;c.ca=toS}}
   else if(c.st==='lunge'){
     sp=cruise*(2.1+.08*level);turn=.6;ta=c.ca;
     const hx=c.x+Math.cos(c.a)*c.len*.4,hy=c.y+Math.sin(c.a)*c.len*.4;
     if(hyp(hx-scx,hy-scy)<c.len*.1+sR&&sq.dash<=0&&sq.inv<=0){
-      damage((12+3*level)*clamp(c.len/sq.L,.8,2),hx,hy,(c.s.kind==='squid'?'Torn apart by a ':'Killed by a ')+n);sfx.bite();c.st='recover';c.stT=1.2;
+      damage((14+4*level)*clamp(c.len/sq.L,.8,2),hx,hy,(c.s.kind==='squid'?'Torn apart by a ':'Killed by a ')+n);sfx.bite();c.st='recover';c.stT=1.2;
       if(state!=='play')return;
     }
     if(c.stT<=0){c.st='recover';c.stT=1}
@@ -340,12 +340,13 @@ function updatePred(c,dt,cruise,scx,scy,sR,d){
     for(let i=0;i<12;i++)parts.push({x:px,y:py,vx:rnd(-1,1)*sq.L,vy:rnd(-1,1)*sq.L,life:.7,max:.7,r:sq.L*.03,k:'bit'});
     if(c.hp<=0){
       const ratio=c.len/sq.L,old=sq.L;c.dead=1;
-      grow((c.len*.55)**2*(1+Math.max(0,ratio-1)),true);sq.str=Math.min(3,sq.str+.08*ratio);sq.hp=Math.min(100,sq.hp+30+15*Math.max(0,ratio-1));sfx.victory();
+      grow((c.len*.55)**2*(1+Math.max(0,ratio-1)),true);addStr(.05*ratio);sq.hp=Math.min(100,sq.hp+30+15*Math.max(0,ratio-1));sfx.victory();
       toast(ratio>1.8?`You defeated a ${n} ${ratio.toFixed(1)}× your size!`:`You beat the ${n} and ate it!`);
       texts.push({x:c.x,y:c.y,t:'Victory',c:'#ffd27a',life:2});texts.push({x:sq.x,y:sq.y-sq.L*.5,t:`+${fmtLen(sq.L-old)} · Strength ×${sq.str.toFixed(2)}`,c:'#9fe7e4',life:2.2});
     }else if(c.hp<c.maxhp*.25&&Math.random()<.5){c.st='flee';toast(`The ${n} retreats`)}
   }else{const a=Math.atan2(scy-py,scx-px);sq.x+=Math.cos(a)*(br+sR-bd);sq.y+=Math.sin(a)*(br+sR-bd)}
 }
-function grow(a2,battle){const t=LV[level].target,cap=t*(battle?1.6:1.3),k=sq.L>=t&&!battle?.35:1;sq.L=Math.max(sq.L,Math.min(cap,Math.sqrt(sq.L*sq.L+a2*k)))}
+function addStr(x){sq.str=Math.min(4,sq.str+x/sq.str**1.5)}
+function grow(a2,battle){const t=LV[level].target,cap=t*(battle?1.7:1.45),k=sq.L>=t&&!battle?.6:1;sq.L=Math.max(sq.L,Math.min(cap,Math.sqrt(sq.L*sq.L+a2*k)))}
 function fmtLen(m){return m<1?(m*100).toFixed(1)+' cm':m.toFixed(2)+' m'}
 

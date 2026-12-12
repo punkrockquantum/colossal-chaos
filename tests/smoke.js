@@ -42,12 +42,15 @@ const server = http.createServer((req, res) => {
       for (const w of threats) {
         const d = Math.hypot(w.x - s.x, w.y - s.y);
         if (['windup', 'charge', 'lunge'].includes(w.st) && d < w.len * 1.6) {
-          g.steer(Math.atan2(w.y - s.y, w.x - s.x), true); return 'play';
+          const a = Math.atan2(w.y - s.y, w.x - s.x);
+          // Counter when healthy, otherwise dodge sideways.
+          g.steer(s.hp > 50 && Math.random() < .5 ? a : a + Math.PI / 2, true); return 'play';
         }
       }
       let tgt = null, bd = Infinity;
       for (const c of g.creatures) if (c.len < s.L * .8) { const d = Math.hypot(c.x - s.x, c.y - s.y); if (d < bd) { bd = d; tgt = c; } }
-      for (const m of g.mats) { const d = Math.hypot(m.x - s.x, m.y - s.y); if (d < bd * 2 || !tgt) { bd = d; tgt = m; } }
+      const grown = s.L >= g.target;
+      for (const m of g.mats) { const d = Math.hypot(m.x - s.x, m.y - s.y); if (grown || d < bd * 2 || !tgt) { bd = d; tgt = m; } }
       if (tgt) g.steer(Math.atan2(tgt.y - s.y, tgt.x - s.x), bd < s.L * 1.5 && s.en > 50);
       return 'play';
     });
