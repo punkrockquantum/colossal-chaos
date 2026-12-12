@@ -112,10 +112,13 @@ function dash(a){
 function updateCam(dt,snap){
   let near=false;for(const w of whales)if(hyp(w.x-sq.x,w.y-sq.y)<viewR*1.4&&w.st!=='leave')near=true;
   for(const c of creatures)if(c.body&&hyp(c.x-sq.x,c.y-sq.y)<viewR*1.4)near=true;
-  let tv=Math.max(sq.L*3.2,6.5*levelStartL*(sq.L/levelStartL)**.45)*(near?1.3:1);
+  // The camera pulls back much more slowly than you grow, across the whole game (not reset each level),
+  // so the squid fills about 15% of the screen as a hatchling and about a third of it by the beach.
+  let tv=Math.max(sq.L*3,1.95*(sq.L/.3)**.8)*(near?1.25:1);
   if(grab)tv=Math.max(tv,grab.o.len*1.5);
   cam.view=snap?tv:lerp(cam.view,tv,1-Math.exp(-dt*1.5));
-  const tx=grab?(sq.x+grab.o.x)/2:sq.x+Math.cos(sq.a)*sq.L*.9,ty=grab?(sq.y+grab.o.y)/2:sq.y+Math.sin(sq.a)*sq.L*.9;
+  const lead=cam.view*.12-sq.L*.4;   // look ahead when small; centre the whole squid, arms included, when huge
+  const tx=grab?(sq.x+grab.o.x)/2:sq.x+Math.cos(sq.a)*lead,ty=grab?(sq.y+grab.o.y)/2:sq.y+Math.sin(sq.a)*lead;
   if(snap){cam.x=tx;cam.y=ty}else{cam.x=lerp(cam.x,tx,1-Math.exp(-dt*3));cam.y=lerp(cam.y,ty,1-Math.exp(-dt*3))}
   ppm=Math.min(W,H)/cam.view;viewR=hyp(W,H)/2/ppm;
 }
@@ -166,6 +169,7 @@ function update(dt){
   if(sq.lastHit>4&&heat<60)sq.hp=Math.min(100,sq.hp+3*dt);
   if(sq.hp<30){hbT-=dt;if(hbT<=0){hbT=.95;sfx.heart()}}
   // arms
+  sq.armK=1+.45*bk;   // arms and tentacles grow longer as well as bigger
   updArms(sq,dt);updateHold(dt);updateAbil(dt);
   const scx=sq.x+Math.cos(sq.a)*L*.12,scy=sq.y+Math.sin(sq.a)*L*.12,sR=L*(.24+.08*bk);
   // creatures
@@ -236,7 +240,7 @@ function updArms(s,dt){
   for(const arm of s.arms){
     const ax=-.1*L,ay=arm.off*L*flip;
     arm.p[0].x=s.x+ax*ca-ay*sa;arm.p[0].y=s.y+ax*sa+ay*ca;
-    const seg=arm.len*L/arm.n,spread=arm.spread*(s.dash>0?.25:s.eat>0?1.8:1);
+    const seg=arm.len*L*(s.armK||1)/arm.n,spread=arm.spread*(s.dash>0?.25:s.eat>0?1.8:1);
     for(let i=1;i<=arm.n;i++){
       const pr=arm.p[i-1],p=arm.p[i],f=i/arm.n;
       const back=s.a+Math.PI+spread*(1-f*.4)+Math.sin(T*(s.dash>0?9:3)+i*.45+arm.ph)*(.12+.3*f)*(arm.ten?1.2:1);

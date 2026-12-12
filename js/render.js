@@ -57,7 +57,7 @@ function drawArms(s,en){
   const L=s.L,A=(en?PAL.en:PAL.pl).arm;
   for(const arm of s.arms){
     const p=arm.p,N=arm.n,cut=arm.cut||0,n=Math.max(2,Math.round(N*(1-cut)));
-    const w0=(arm.ten?.022:.036)*L*(!en&&grab?1.6:1);
+    const w0=(arm.ten?.022:.036)*L*(!en&&grab?1.6:1)*(1+.6*((s.armK||1)-1));
     for(let i=1;i<=n;i++){
       const f=i/N;let w=w0*(1-f*.85);
       if(arm.ten&&f>.72)w=w0*(1.25-.6*(f-.72)/.28);
