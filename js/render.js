@@ -56,16 +56,21 @@ const PAL={
 function drawArms(s,en){
   const L=s.L,A=(en?PAL.en:PAL.pl).arm;
   for(const arm of s.arms){
-    const p=arm.p,n=arm.n;
+    const p=arm.p,N=arm.n,cut=arm.cut||0,n=Math.max(2,Math.round(N*(1-cut)));
     const w0=(arm.ten?.022:.036)*L*(!en&&grab?1.6:1);
     for(let i=1;i<=n;i++){
-      const f=i/n;let w=w0*(1-f*.85);
+      const f=i/N;let w=w0*(1-f*.85);
       if(arm.ten&&f>.72)w=w0*(1.25-.6*(f-.72)/.28);
       ctx.strokeStyle=`rgb(${A[0]+f*50|0},${A[1]+f*55|0},${A[2]+f*45|0})`;ctx.lineWidth=w;ctx.lineCap='round';
       ctx.beginPath();ctx.moveTo(p[i-1].x,p[i-1].y);ctx.lineTo(p[i].x,p[i].y);ctx.stroke();
     }
     ctx.fillStyle='rgba(255,210,190,.55)';
-    for(let i=2;i<=n;i+=arm.ten?1:2){if(arm.ten&&i/n<.7)continue;ctx.beginPath();ctx.arc(p[i].x,p[i].y,w0*.22,0,TAU);ctx.fill()}
+    for(let i=2;i<=n;i+=arm.ten?1:2){if(arm.ten&&i/N<.7)continue;ctx.beginPath();ctx.arc(p[i].x,p[i].y,w0*.22,0,TAU);ctx.fill()}
+    // Swivel hooks (unlocked ability) along the club and arm tips.
+    if(!en&&has('hooks')){ctx.strokeStyle='#f4ead0';ctx.lineWidth=w0*.12;for(let i=3;i<=n;i+=2){if(arm.ten&&i/N<.7)continue;const a=Math.atan2(p[i].y-p[i-1].y,p[i].x-p[i-1].x)+Math.PI/2,r=w0*(1-i/N*.6)*.75;ctx.beginPath();ctx.arc(p[i].x+Math.cos(a)*r*.3,p[i].y+Math.sin(a)*r*.3,r*.5,a-1,a+1.6);ctx.stroke()}}
+    // A torn arm ends in a raw, bleeding stump.
+    if(cut>.08){const e=p[n],wr=Math.max(w0*(1-n/N*.85)*1.1,w0*.45);ctx.fillStyle='#ffb3a0';ctx.beginPath();ctx.arc(e.x,e.y,wr,0,TAU);ctx.fill();ctx.fillStyle='#b8160c';ctx.beginPath();ctx.arc(e.x,e.y,wr*.6,0,TAU);ctx.fill();
+      if(Math.random()<.08)parts.push({x:e.x,y:e.y,vx:rnd(-.2,.2)*L,vy:rnd(-.2,.2)*L,life:.8,max:.8,r:wr*.5,k:'bit'});continue}
     if(!en&&(suit>=5||state==='win')){const e=p[n];ctx.fillStyle='#b6e04e';ctx.beginPath();ctx.arc(e.x,e.y,w0*.5,0,TAU);ctx.fill()}
   }
 }
@@ -87,6 +92,8 @@ function drawSquidBody(s,en){
   const sh=ctx.createLinearGradient(.49,0,0,0);sh.addColorStop(0,'rgba(255,200,180,.18)');sh.addColorStop(1,'rgba(30,0,0,.25)');ctx.fillStyle=sh;ctx.fillRect(0,-.1,.5,.2);
   ctx.fillStyle='rgba(255,230,220,.18)';ctx.beginPath();ctx.ellipse(.25,-.045,.2,.012,0,0,TAU);ctx.fill();
   ctx.restore();
+  // wounds: pale scratches and sucker-tears on the mantle
+  if(s.wounds&&s.wounds.length){ctx.lineCap='round';for(const w of s.wounds){ctx.strokeStyle='rgba(255,225,210,.85)';ctx.lineWidth=.014;ctx.beginPath();ctx.moveTo(w.x-Math.cos(w.a)*w.l/2,w.y-Math.sin(w.a)*w.l/2);ctx.lineTo(w.x+Math.cos(w.a)*w.l/2,w.y+Math.sin(w.a)*w.l/2);ctx.stroke();ctx.strokeStyle='rgba(140,0,0,.95)';ctx.lineWidth=.006;ctx.stroke()}}
   if(su>=2){ctx.strokeStyle='#c99a3a';ctx.lineWidth=.012;for(const x of[.1,.22,.34]){ctx.beginPath();ctx.moveTo(x,-.088);ctx.quadraticCurveTo(x+.02,0,x,.088);ctx.stroke();ctx.fillStyle='#ffe09a';ctx.beginPath();ctx.arc(x+.012,-.05,.005,0,TAU);ctx.arc(x+.012,.05,.005,0,TAU);ctx.fill()}}
   if(su>=4){ctx.fillStyle='rgba(90,200,255,.22)';ctx.beginPath();ctx.ellipse(.22,-.02,.2,.06,0,0,TAU);ctx.fill()}
   ctx.restore();
@@ -339,15 +346,16 @@ function drawHUDcanvas(){
 let hudCache='';
 function updateHUD(){
   const l=LV[level];
-  const key=[level,sq.str.toFixed(2),Math.round(bulk()*100),Math.round(sq.hp),Math.round(sq.en),Math.round(heat),sq.L.toFixed(3),matsHave].join();
+  const key=[level,Math.round(sq.inj*100),sq.str.toFixed(2),Math.round(bulk()*100),Math.round(sq.hp),Math.round(sq.en),Math.round(heat),sq.L.toFixed(3),matsHave].join();
   if(key!==hudCache){
     hudCache=key;
     $('lvl').innerHTML=`${level+1}. ${l.name}<small>${l.depth}</small>`;
     $('miles').innerHTML=`<b>${l.miles.toLocaleString()} mi</b>to California`;
     $('hpb').style.width=clamp(sq.hp,0,100)+'%';$('enb').style.width=sq.en+'%';$('nzb').style.width=heat+'%';$('nz').classList.toggle('hot',heat>70);
     const gs=$('gSize');gs.textContent=`Size ${fmtLen(sq.L)} / ${l.target} m`;gs.className='goal'+(sq.L>=l.target?' ok':'');
-    const gm=$('gMat');gm.textContent=`${MAT[l.mat].pl} ${Math.min(matsHave,l.need)} / ${l.need}`;gm.className='goal'+(matsHave>=l.need?' ok':'');$('gAg').textContent=`Agility ${Math.round((1-.6*bulk())*100)}%`;$('gStr').textContent=`Strength ×${sq.str.toFixed(2)}`;
+    const gm=$('gMat');gm.textContent=`${MAT[l.mat].pl} ${Math.min(matsHave,l.need)} / ${l.need}`;gm.className='goal'+(matsHave>=l.need?' ok':'');$('gAg').textContent=`Agility ${Math.round((1-.6*bulk())*(.55+.45*speedMul())*100)}%`;const gw=$('gInj');gw.textContent=sq.inj>.03?`Wounds ${Math.round(sq.inj*100)}% · −${Math.round(sq.inj*40)}% power`:'Unhurt';gw.className='goal'+(sq.inj>.4?' bad':sq.inj<=.03?' ok':'');$('gStr').textContent=`Strength ×${sq.str.toFixed(2)}`;
   }
+  abilHUD();
   let eng=null,ed=1e9;
   for(const w of whales){const dd=hyp(w.x-sq.x,w.y-sq.y);if(w.st!=='leave'&&w.st!=='flee'&&dd<viewR*1.3&&dd<ed){ed=dd;eng=w}}
   for(const c of creatures){const dd=hyp(c.x-sq.x,c.y-sq.y);if(c.pred&&c.st!=='leave'&&c.st!=='flee'&&dd<viewR&&dd<ed){ed=dd;eng=c}}

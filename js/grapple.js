@@ -8,6 +8,7 @@ let grab=null,slowmo=0,snatches=[];
 function bodyOf(o,kind){return kind==='whale'?{lo:-.4,hi:.46,ht:.085}:{lo:-.38,hi:.43,ht:Math.max(.06,RAD[o.s.kind]*.85)}}
 
 function startGrab(o,kind,dmg0){
+  if(sq.hold)finishHold();
   const ca=Math.cos(o.a),sa=Math.sin(o.a),b=bodyOf(o,kind),rx=sq.x-o.x,ry=sq.y-o.y;
   grab={o,kind,b,u:clamp((rx*ca+ry*sa)/o.len,b.lo+.05,b.hi-.05),side:(-rx*sa+ry*ca)>=0?1:-1,grip:75,t:0,hitT:kind==='whale'?2:1.6,squeeze:0};
   o.grabbed=1;o.hp-=dmg0;o.flash=.3;sq.dash=0;sq.kx=sq.ky=0;slowmo=.5;shake=.6;
@@ -24,7 +25,7 @@ function grabAnchor(){
 
 function grabTap(bite){
   const g=grab;if(!g)return;
-  const ratio=g.o.len/sq.L,eff=sq.str*clamp(1/ratio,.6,1.5);
+  const ratio=g.o.len/sq.L,eff=power()*clamp(1/ratio,.6,1.5);
   if(bite){
     if(sq.en<15){if(T-lastEnLow>1.5){toast('Jet is recharging');lastEnLow=T}return}
     sq.en-=15;const d=(9+3*level)*eff;g.o.hp-=d;g.o.flash=.2;g.grip=Math.min(100,g.grip+4);shake=.3;sfx.beak();
@@ -40,8 +41,8 @@ function updateGrab(dt){
   if(o.dead||(g.kind==='pred'&&!creatures.includes(o))||(g.kind==='whale'&&!whales.includes(o))){grab=null;return}
   g.t+=dt;g.squeeze=Math.max(0,g.squeeze-dt*4);
   const ratio=o.len/L;
-  g.grip-=dt*(5+4*ratio)/Math.sqrt(sq.str);
-  o.hp-=(8+2*level)*sq.str*clamp(1/ratio,.6,1.5)*(.4+g.grip/100)*dt;   // constant crushing squeeze
+  if(frenzyT<=0)g.grip-=dt*(5+4*ratio)/Math.sqrt(sq.str)*(has('hooks')?.6:1)*(1+.5*sq.inj);
+  o.hp-=(8+2*level)*power()*(has('hooks')?1.5:1)*clamp(1/ratio,.6,1.5)*(.4+g.grip/100)*dt;   // constant crushing squeeze
   heat=Math.min(100,heat+16*dt);                                              // a struggle is loud
   // The target fights back.
   g.hitT-=dt;

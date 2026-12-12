@@ -8,9 +8,9 @@ let heat=0,levelStartStr=1,predTimer=14,heatWarn=-99,matsHave=0,levelStartL=.3,w
 for(let i=0;i<140;i++)snow.push({x:Math.random(),y:Math.random(),z:rnd(.15,1),r:rnd(.4,1.6),s:rnd(.2,1)});
 
 function newSquid(L,str=1){
-  const s={x:0,y:0,a:0,ta:0,v:0,L,str,hp:100,en:100,dash:0,dashCd:0,inv:0,hurt:0,kx:0,ky:0,lastHit:99,eat:0,spots:[],arms:[]};
+  const s={x:0,y:0,a:0,ta:0,v:0,L,str,hp:100,en:100,dash:0,dashCd:0,inv:0,hurt:0,kx:0,ky:0,lastHit:99,eat:0,inj:0,wounds:[],hold:null,spots:[],arms:[]};
   for(let i=0;i<46;i++){const x=rnd(.03,.45),hw=.085*Math.sin(Math.PI*clamp((x+.02)/.52,0,1))**.6;s.spots.push({x,y:rnd(-hw,hw)*.9,r:rnd(.004,.012),p:rnd(0,TAU)})}
-  for(let j=0;j<10;j++){const ten=j===3||j===6;const n=ten?16:11;const arm={ten,len:ten?.95:.46,n,off:(j/9-.5)*.075,spread:(j/9-.5)*(ten?.35:1.1),ph:rnd(0,TAU),p:[]};for(let i=0;i<=n;i++)arm.p.push({x:-i*.05*L,y:0});s.arms.push(arm)}
+  for(let j=0;j<10;j++){const ten=j===3||j===6;const n=ten?16:11;const arm={ten,len:ten?.95:.46,n,off:(j/9-.5)*.075,spread:(j/9-.5)*(ten?.35:1.1),ph:rnd(0,TAU),cut:0,p:[]};for(let i=0;i<=n;i++)arm.p.push({x:-i*.05*L,y:0});s.arms.push(arm)}
   return s;
 }
 
@@ -36,17 +36,17 @@ function startLevel(){
   hideCard();state='intro';
   card(`<p class="k">Level ${level+1} of 5 · ${l.depth}</p><h2>${l.name}</h2>
    <ul><li><b>Grow</b> to ${l.target} m (now ${sq.L.toFixed(2)} m)</li><li><b>Collect</b> ${l.need} × ${MAT[l.mat].n}${l.mat==='amber'?' (drifting, or dropped by beaten whales)':''}</li><li><b>Builds</b> ${l.part}</li><li><b>Agility</b> ${Math.round((1-.6*bulk())*100)}%: the bigger you get, the slower you turn and dash, and the easier you are to hit</li><li><b>Strength</b> ×${sq.str.toFixed(2)}: every meal raises it, beating bigger hunters raises it more</li></ul>
-   <p>${level===0?'Eat anything smaller than you. Red-ringed creatures are bigger: avoid them. When a sperm whale\'s clicks turn red, it is about to lunge. Double tap into it to grab on and wrap it in your arms, then tap fast to squeeze and double tap to bite. Watch your Noise meter: dashing and growing big draw hunters to you.':'Sperm whales hunt more often from here on. The more noise you make, the more whales, sharks and rival squid come for you. Follow the glowing arrow to the next material.'}</p>`,
+   <p>${level===0?'Dash into anything smaller than you: your arms wrap it and you eat it. Red-ringed hunters are bigger than you and must be battled. When a sperm whale\'s clicks turn red, it is about to lunge. Double tap into it to grab on and wrap it in your arms, then tap fast to squeeze and double tap to bite. Watch your Noise meter: dashing and growing big draw hunters to you.':'Sperm whales hunt more often from here on. The more noise you make, the more whales, sharks and rival squid come for you. Follow the glowing arrow to the next material.'}</p>`+abilityCard(),
    [{t:'Swim',f:()=>{hideCard();beginPlay()}}]);
 }
 function beginPlay(){
   state='play';levelStartL=sq.L;levelStartStr=sq.str;setSong(level);matsHave=0;creatures=[];whales=[];mats=[];parts=[];rings=[];texts=[];inks=[];
   sq.x=0;sq.y=0;sq.hp=100;sq.en=100;sq.dash=0;sq.inv=1.5;sq.kx=sq.ky=0;
   for(const a of sq.arms)for(const p of a.p){p.x=sq.x-.3*sq.L;p.y=sq.y}
-  whaleTimer=LV[level].whale[1];heat=0;predTimer=14;grab=null;slowmo=0;snatches=[];
+  whaleTimer=LV[level].whale[1];heat=0;predTimer=14;grab=null;slowmo=0;snatches=[];sq.hold=null;resetAbilities();
   cam.view=sq.L*6.5;updateCam(0,true);
   for(let i=0;i<14;i++)spawnCreature(true);
-  $('hud').style.display='block';$('aud').style.display='flex';
+  $('hud').style.display='block';$('aud').style.display='flex';$('abil').style.display='flex';
 }
 
 /* ---------- spawning ---------- */
@@ -72,7 +72,7 @@ function spawnMat(x,y){
 }
 function spawnWhale(){
   const a=rnd(0,TAU),d=viewR*1.5,len=sq.L*LV[level].ratio*rnd(.9,1.1);
-  const w={x:sq.x+Math.cos(a)*d,y:sq.y+Math.sin(a)*d,a:a+Math.PI,len,maxhp:70+25*level,st:'hunt',stT:0,click:0,jaw:0,air:rnd(38,58),
+  const w={x:sq.x+Math.cos(a)*d,y:sq.y+Math.sin(a)*d,a:a+Math.PI,len,maxhp:(70+25*level)*(.7+.3*sq.str),st:'hunt',stT:0,click:0,jaw:0,air:rnd(38,58),
     pat:2.5+level*.6,stun:0,hitCd:0,tail:0,flash:0,v:0,ca:0,scars:[],wr:[]};
   w.hp=w.maxhp;
   for(let i=0;i<14;i++)w.scars.push({x:rnd(.22,.48),y:rnd(-.085,.06),r:rnd(.005,.013),s:Math.random()<.35});
@@ -101,9 +101,9 @@ document.addEventListener('visibilitychange',()=>{paused=document.hidden;if(AC){
 function dash(a){
   if(grab){grabTap(true);return}
   if(sq.dashCd>0)return;
-  const cost=18+16*bulk();
+  const cost=(18+16*bulk())*(frenzyT>0?.5:1);
   if(sq.en<cost){if(T-lastEnLow>1.5){toast('Jet is recharging');lastEnLow=T}return}
-  sq.en-=cost;sq.dash=.45-.1*bulk();sq.dashCd=.25;sq.ta=a;sq.a+=clamp(angDiff(sq.a,a),-1.2*(1-.6*bulk()),1.2*(1-.6*bulk()));sq.hitWhale=false;
+  sq.en-=cost;sq.dash=(.45-.1*bulk())*(1-.3*sq.inj);sq.dashCd=.25;sq.ta=a;sq.a+=clamp(angDiff(sq.a,a),-1.2*(1-.6*bulk()),1.2*(1-.6*bulk()));sq.hitWhale=false;
   sfx.dash();
   for(let i=0;i<10;i++)parts.push({x:sq.x-Math.cos(sq.a)*sq.L*.05,y:sq.y-Math.sin(sq.a)*sq.L*.05,vx:-Math.cos(sq.a)*sq.L*rnd(.5,2)+rnd(-.3,.3)*sq.L,vy:-Math.sin(sq.a)*sq.L*rnd(.5,2)+rnd(-.3,.3)*sq.L,life:rnd(.5,1.1),max:1.1,r:sq.L*rnd(.01,.03),k:'bub'});
 }
@@ -121,19 +121,19 @@ function updateCam(dt,snap){
 }
 function damage(n,fromX,fromY,msg){
   if(sq.inv>0)return;
-  n*=1+.6*bulk();n/=(sq.str||1)**.35;sq.hp-=n;sfx.hurt();sq.inv=1.3-.6*bulk();sq.hurt=.5;sq.lastHit=0;hurtFlash=.6;shake=.5;
+  n*=1+.6*bulk();n/=(sq.str||1)**.35;sq.hp-=n;sfx.hurt();sq.inv=1.3-.6*bulk();sq.hurt=.5;injure(n);sq.lastHit=0;hurtFlash=.6;shake=.5;
   const a=Math.atan2(sq.y-fromY,sq.x-fromX);sq.kx=Math.cos(a)*sq.L*4;sq.ky=Math.sin(a)*sq.L*4;
   texts.push({x:sq.x,y:sq.y-sq.L*.3,t:'-'+Math.round(n),c:'#ff6a4d',life:1.2});
   for(let i=0;i<16;i++)inks.push({x:sq.x+rnd(-.1,.1)*sq.L,y:sq.y+rnd(-.1,.1)*sq.L,vx:rnd(-1,1)*sq.L*.8,vy:rnd(-1,1)*sq.L*.8,r:sq.L*rnd(.08,.18),life:rnd(2,3.5),max:3.5});
   if(sq.hp<=0)die(msg);
 }
 function die(msg){
-  state='dead';sq.hp=0;battleTarget=battleI=0;$('hud').style.display='none';$('aud').style.display='none';sfx.over();
+  state='dead';sq.hp=0;battleTarget=battleI=0;hideHud();sfx.over();
   card(`<p class="k">${LV[level].name} · battle lost</p><h2>Game over</h2><p><b>${msg||'You were eaten'}.</b></p><p>You restart this level from the beginning at ${fmtLen(levelStartL)}, with its materials uncollected.</p><p>Tip: keep the Noise meter low when you are hurt. Strike a hunter just as it lunges, or a whale as its clicks turn red, for a counter hit.</p>`,
     [{t:'Restart level',f:()=>{sq=newSquid(levelStartL,levelStartStr);hideCard();beginPlay()}},{t:'Back to title',alt:1,f:()=>{hideCard();showTitle()}}]);
 }
 function levelDone(){
-  state='done';battleTarget=battleI=0;$('hud').style.display='none';$('aud').style.display='none';suit=Math.max(suit,level+1);sfx.fanfare();
+  state='done';battleTarget=battleI=0;hideHud();suit=Math.max(suit,level+1);sfx.fanfare();
   const l=LV[level];
   if(level===LV.length-1){
     clearSave();state='win';winT=0;setSong(5);
@@ -141,9 +141,9 @@ function levelDone(){
       [{t:'Play again',f:()=>{$('msg').classList.remove('end');hideCard();level=0;suit=0;sq=newSquid(.3);setSong(0);startLevel()}}])},5200);
     return;
   }
-  const preL=sq.L;sq.L*=1.25;addStr(.15);setTimeout(()=>sfx.spurt(),900);
+  const preL=sq.L;sq.L*=1.25;addStr(.15);healInj(1);setTimeout(()=>sfx.spurt(),900);
   level++;save();
-  card(`<p class="k">${l.name} cleared · ${LV[level].miles.toLocaleString()} miles to California</p><h2>${l.part} built</h2><p>${l.partD}</p><p><b>Growth spurt:</b> ${fmtLen(preL)} → ${fmtLen(sq.L)} · Strength ×${sq.str.toFixed(2)}</p><ul>${suitList()}</ul>`,
+  card(`<p class="k">${l.name} cleared · ${LV[level].miles.toLocaleString()} miles to California</p><h2>${l.part} built</h2><p>${l.partD}</p><p><b>Growth spurt:</b> ${fmtLen(preL)} → ${fmtLen(sq.L)} · Strength ×${sq.str.toFixed(2)} · your torn arms have regrown</p><ul>${suitList()}</ul>`,
     [{t:'Rise to the '+LV[level].name,f:()=>{hideCard();startLevel()}}]);
 }
 
@@ -155,9 +155,9 @@ function update(dt){
   if(slowmo>0){slowmo-=dt;dt*=.35}
   const L=sq.L,lv=LV[level],cruise=L*1.5;
   // squid
-  const bk=bulk(),agil=1-.6*bk,tr=(sq.dash>0?7:3.4)*agil*dt;
+  const bk=bulk(),sm=speedMul(),agil=(1-.6*bk)*(.55+.45*sm),tr=(sq.dash>0?7:3.4)*agil*dt;
   sq.a+=clamp(angDiff(sq.a,sq.ta),-tr,tr);
-  const tv=sq.dash>0?L*(5.4-1.8*bk):cruise;
+  const tv=(sq.dash>0?L*(5.4-1.8*bk):cruise)*sm*(sq.hold?.8:1);
   sq.v=lerp(sq.v,tv,1-Math.exp(-dt*(sq.dash>0?14:3)));
   if(!grab){sq.x+=(Math.cos(sq.a)*sq.v+sq.kx)*dt;sq.y+=(Math.sin(sq.a)*sq.v+sq.ky)*dt}
   sq.kx*=Math.exp(-dt*4);sq.ky*=Math.exp(-dt*4);
@@ -166,13 +166,13 @@ function update(dt){
   if(sq.lastHit>4&&heat<60)sq.hp=Math.min(100,sq.hp+3*dt);
   if(sq.hp<30){hbT-=dt;if(hbT<=0){hbT=.95;sfx.heart()}}
   // arms
-  updArms(sq,dt);
+  updArms(sq,dt);updateHold(dt);updateAbil(dt);
   const scx=sq.x+Math.cos(sq.a)*L*.12,scy=sq.y+Math.sin(sq.a)*L*.12,sR=L*(.24+.08*bk);
   // creatures
   if(creatures.length<32&&Math.random()<dt*4)spawnCreature(false);
   for(const c of creatures){
     c.t+=dt;c.cd-=dt;
-    const dx=sq.x-c.x,dy=sq.y-c.y,d=hyp(dx,dy),edible=c.len<L*.8,host=c.s.hostile&&c.len>L*.9;
+    const dx=sq.x-c.x,dy=sq.y-c.y,d=hyp(dx,dy),edible=c.len<L*.8,host=c.s.hostile&&c.len>=L*.8;
     if(host||(c.pred&&(c.st==='flee'||c.st==='leave'))){if(!c.pred)initPred(c);updatePred(c,dt,cruise,scx,scy,sR,d);if(state!=='play')return;continue}
     let ta=c.wa,sp;
     const base=Math.min(c.len*1.2+L*.15,cruise*.55);
@@ -189,9 +189,8 @@ function update(dt){
     const cr=c.len*RAD[c.s.kind],cd=hyp(c.x-scx,c.y-scy);
     if(cd<sR+cr){
       if(edible){
-        c.dead=1;const old=L;grow(3.2*c.len*c.len);if(c.len>L*.15)snatch(c.x,c.y,c.len);sq.hp=Math.min(100,sq.hp+6+c.len/L*10);addStr(.004+.012*c.len/L);sq.eat=.35;sfx.eat(c.len/L);
-        texts.push({x:c.x,y:c.y,t:'+'+fmtLen(sq.L-old),c:'#9fe7e4',life:1});
-        for(let i=0;i<6;i++)parts.push({x:c.x,y:c.y,vx:rnd(-1,1)*c.len,vy:rnd(-1,1)*c.len,life:.6,max:.6,r:c.len*.08,k:'bit'});
+        if(sq.hold)finishHold();   // a new catch: swallow the last one whole
+        startHold(c);
       }else if(host&&c.cd<=0&&sq.dash<=0){c.cd=1.6;damage(10+level*2,c.x,c.y,'Bitten by a shark');sfx.bite()}
       else if(host&&sq.dash>0&&c.cd<=0){c.cd=1;c.a+=Math.PI;c.v=cruise*1.5;sfx.hit();texts.push({x:c.x,y:c.y,t:'Repelled',c:'#fff',life:1})}
       else{const a=Math.atan2(c.y-scy,c.x-scx);c.x=scx+Math.cos(a)*(sR+cr);c.y=scy+Math.sin(a)*(sR+cr)}
@@ -290,7 +289,7 @@ function updateWhale(w,dt,cruise,scx,scy,sR){
   if(bd<br+sR){
     if(sq.dash>0&&w.hitCd<=0&&w.st!=='flee'&&w.st!=='leave'){
       const counter=(w.st==='windup'||w.st==='charge')&&along>w.len*.2;
-      const dmg=(16+3*level)*(counter?1.6:1)*sq.str;
+      const dmg=(16+3*level)*(counter?1.6:1)*power();
       w.hp-=dmg;w.hitCd=.5;w.stun=.8;w.flash=.25;w.pat-=1;shake=.3;sfx.hit();
       if(w.st==='charge'||w.st==='windup'){w.st='recover';w.stT=1.6}
       texts.push({x:px,y:py,t:(counter?'Counter! -':'-')+Math.round(dmg),c:'#fff2c0',life:1.2});
@@ -301,7 +300,7 @@ function updateWhale(w,dt,cruise,scx,scy,sR){
   }
 }
 function whaleDefeated(w){
-        const old=sq.L;w.st='flee';sq.hp=Math.min(100,sq.hp+40);grow(sq.L*sq.L*.35,true);addStr(.15);toast('You drove off the sperm whale!');sfx.victory();
+        const old=sq.L,ratio=w.len/sq.L;w.st='flee';sq.hp=Math.min(100,sq.hp+40);grow(sq.L*sq.L*.1*ratio*ratio,true);addStr(.06*ratio**1.5);healInj(.35);toast('You drove off the sperm whale!');sfx.victory();
         texts.push({x:sq.x,y:sq.y-sq.L*.5,t:`+${fmtLen(sq.L-old)} · Strength ×${sq.str.toFixed(2)}`,c:'#9fe7e4',life:2.2});
         texts.push({x:w.x,y:w.y,t:'Whale defeated',c:'#ffd27a',life:2});
         if(LV[level].mat==='amber'&&matsHave<LV[level].need)mats.push({x:w.x,y:w.y,type:'amber',t:0,drop:1});
@@ -309,7 +308,7 @@ function whaleDefeated(w){
 function initPred(c){c.pred=1;c.maxhp=c.hp=(35*(c.len/sq.L)+12*level)*(.6+.4*sq.str);c.st='stalk';c.stT=0;c.stun=0;c.hitCd=0;c.flash=0;c.give=rnd(25,40)}
 function spawnPredator(){
   const k=PRED[level][Math.random()*PRED[level].length|0],s=SP[k];
-  const big=k==='rival',len=sq.L*(big?rnd(2.2,3.2):rnd(1.05,1.5)),a=rnd(0,TAU),d=viewR*rnd(1.1,1.4)+(big?len*.5:0);
+  const big=k==='rival',len=sq.L*(big?rnd(2.2,3.2)+.25*level:rnd(1.05,1.5)+.1*level),a=rnd(0,TAU),d=viewR*rnd(1.1,1.4)+(big?len*.5:0);
   const c={k,s,len,x:sq.x+Math.cos(a)*d,y:sq.y+Math.sin(a)*d,a:a+Math.PI,wa:a+Math.PI,t:0,wf:8,v:0,cd:0,bob:rnd(0,TAU)};
   if(big){c.body=newSquid(len);for(const arm of c.body.arms){if(arm.ten)arm.len=1.6;for(const p of arm.p){p.x=c.x;p.y=c.y}}}
   initPred(c);creatures.push(c);toast(big?`A giant squid ${(len/sq.L).toFixed(1)}× your size is hunting you!`:`A ${s.n} heard you…`);sfx.growl();
@@ -345,7 +344,7 @@ function updatePred(c,dt,cruise,scx,scy,sR,d){
   if(bd>=br+sR)return;
   if(sq.dash>0&&c.hitCd<=0&&c.st!=='flee'&&c.st!=='leave'){
     const counter=c.st==='windup'||c.st==='lunge';
-    const dmg=(18+3*level)*(counter?1.6:1)*clamp(sq.L/c.len,.7,1.3)*sq.str;
+    const dmg=(18+3*level)*(counter?1.6:1)*clamp(sq.L/c.len,.7,1.3)*power();
     c.hp-=dmg;c.hitCd=.45;c.stun=.7;c.flash=.25;shake=.25;sfx.hit();
     if(counter){c.st='recover';c.stT=1.2}
     texts.push({x:px,y:py,t:(counter?'Counter! -':'-')+Math.round(dmg),c:'#fff2c0',life:1.2});
@@ -358,13 +357,17 @@ function updatePred(c,dt,cruise,scx,scy,sR,d){
 }
 function predDefeated(c){
       const n=c.s.n,ratio=c.len/sq.L,old=sq.L;c.dead=1;
-      grow((c.len*.55)**2*(1+Math.max(0,ratio-1)),true);addStr(.05*ratio);sq.hp=Math.min(100,sq.hp+30+15*Math.max(0,ratio-1));sfx.victory();
+      grow(sq.L*sq.L*.18*ratio*ratio,true);addStr(.06*ratio**1.5);healInj(.15+.1*ratio);sq.hp=Math.min(100,sq.hp+30+15*Math.max(0,ratio-1));sfx.victory();
       toast(ratio>1.8?`You defeated a ${n} ${ratio.toFixed(1)}× your size!`:`You beat the ${n} and ate it!`);
       texts.push({x:c.x,y:c.y,t:'Victory',c:'#ffd27a',life:2});texts.push({x:sq.x,y:sq.y-sq.L*.5,t:`+${fmtLen(sq.L-old)} · Strength ×${sq.str.toFixed(2)}`,c:'#9fe7e4',life:2.2});
 }
 // Bulk: 0 for a 30 cm hatchling, 1 at about 21 m. Bigger means clumsier and easier to hit.
 function bulk(){return clamp(Math.log(sq.L/.3)/Math.log(70),0,1)}
-function addStr(x){sq.str=Math.min(4,sq.str+x/sq.str**1.5)}
-function grow(a2,battle){const t=LV[level].target,cap=t*(battle?1.7:1.45),k=sq.L>=t&&!battle?.6:1;sq.L=Math.max(sq.L,Math.min(cap,Math.sqrt(sq.L*sq.L+a2*k)))}
+function addStr(x){sq.str=Math.min(8,sq.str+x/sq.str**1.2)}
+// No hard size cap: you always keep growing, but past a soft ceiling for the level each gain shrinks.
+// Battles have a much higher ceiling than ordinary meals, so beating big hunters is how you get huge.
+function grow(a2,battle){const M=LV[level].target*(battle?1.4:1.1),k=1/(1+(sq.L/M)**5);sq.L=Math.sqrt(sq.L*sq.L+a2*k)}
+function hideHud(){for(const id of['hud','aud','abil'])$(id).style.display='none'}
+function abilityCard(){const got=ABIL.filter(a=>a.lv<=level);if(!got.length)return '';const nw=got.find(a=>a.lv===level),old=got.filter(a=>a!==nw);return`<p class="k">Abilities</p><ul>${nw?`<li class="new"><b>New: ${nw.name}</b>${nw.passive?' (always on)':''}. ${nw.desc}</li>`:''}${old.length?`<li><b>Also yours</b> ${old.map(a=>a.name).join(', ')}</li>`:''}</ul>`}
 function fmtLen(m){return m<1?(m*100).toFixed(1)+' cm':m.toFixed(2)+' m'}
 

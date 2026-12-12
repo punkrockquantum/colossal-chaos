@@ -84,6 +84,9 @@ function tone(f,dur,type='sine',vol=.2,slide=0){if(AC&&sfxOn)note(AC.currentTime
 function noise(dur,vol=.2,freq=2000,type='highpass'){if(AC&&sfxOn)noiseAt(AC.currentTime,dur,vol,freq,type)}
 const ok=()=>AC&&sfxOn,now=()=>AC.currentTime;
 const sfx={
+  ink(){if(!ok())return;const t=now();noiseAt(t,.7,.3,500,'lowpass',sfxBus,.3);note(t,110,.5,{vol:.14,slide:.5})},
+  flash(){if(!ok())return;const t=now();for(let i=0;i<4;i++)note(t+i*.03,1400+i*500,.35,{vol:.08,type:'sine',slide:.6});noiseAt(t,.25,.18,5000)},
+  frenzy(){if(!ok())return;const t=now();for(let i=0;i<6;i++)note(t+i*.07,160+i*60,.12,{vol:.12,type:'sawtooth'});noiseAt(t,.5,.2,900,'bandpass')},
   eat(r=.4){if(!ok())return;const t=now();noiseAt(t,.07,.18,1100+400*Math.random(),'bandpass');note(t,420-220*Math.min(1,r),.14,{vol:.22,slide:.45});note(t+.05,900+rnd(0,300),.05,{vol:.05,slide:1.6})},
   dash(){if(!ok())return;const t=now();noiseAt(t,.4,.32,1800,'lowpass',sfxBus,.15);note(t,160,.3,{vol:.12,slide:.5});for(let i=0;i<4;i++)note(t+.05+i*.05,rnd(500,900),.05,{vol:.04,slide:1.8})},
   click(v=.12){if(!ok())return;const t=now();noiseAt(t,.012,v,3500);note(t,90,.04,{vol:v*.6})},

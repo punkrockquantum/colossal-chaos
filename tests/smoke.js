@@ -38,12 +38,14 @@ const server = http.createServer((req, res) => {
     const st = await page.evaluate(() => {
       const g = __game, s = g.sq;
       if (g.state !== 'play') return g.state;
-      if (g.grabbing) { for (let i = 0; i < 3; i++) g.tap(); if (Math.random() < .2) g.steer(0, true); return 'play'; }
+      if (g.holding) window.__held = (window.__held || 0) + 1;
+      if (g.grabbing) { for (let i = 0; i < 3; i++) g.tap(); if (Math.random() < .2) g.steer(0, true); if (g.level >= 4 && s.hp < 60) g.use('frenzy'); if (s.hp < 30) g.use('ink'); return 'play'; }
       const threats = [...g.whales, ...g.creatures.filter(c => c.pred)];
       for (const w of threats) {
         const d = Math.hypot(w.x - s.x, w.y - s.y);
         if (['windup', 'charge', 'lunge'].includes(w.st) && d < w.len * 1.6) {
           const a = Math.atan2(w.y - s.y, w.x - s.x);
+          g.use('flash');
           // Counter when healthy, otherwise dodge sideways.
           g.steer(s.hp > 50 && Math.random() < .5 ? a : a + Math.PI / 2, true); return 'play';
         }
@@ -56,6 +58,7 @@ const server = http.createServer((req, res) => {
       return 'play';
     });
     if (st === 'done' || st === 'dead' || st === 'win') {
+      if (st === 'done' || st === 'win') console.log(await page.evaluate(() => `level ${__game.level} reached: size ${__game.sq.L.toFixed(2)} m, strength x${__game.sq.str.toFixed(2)}, wounds ${Math.round(__game.sq.inj * 100)}%, prey wrapped ${window.__held ? 'yes' : 'no'}`));
       if (st === 'done') levelsCleared++;
       if (st === 'dead') deaths++;
       if (st === 'win') { levelsCleared++; break; }
@@ -65,11 +68,16 @@ const server = http.createServer((req, res) => {
     }
     await page.waitForTimeout(100);
   }
+  const held = await page.evaluate(() => window.__held || 0);
+  // Injuries must weaken the squid and show as torn arms.
+  const inj = await page.evaluate(() => { const g = __game; if (g.state !== 'play') return null; for (let i = 0; i < 4; i++) g.hurt(25); return { inj: g.sq.inj, cut: Math.max(...g.sq.arms.map(a => a.cut)) }; });
   await browser.close();
   server.close();
 
   console.log(`levels cleared: ${levelsCleared}, deaths: ${deaths}`);
   if (errors.length) { console.error('Page errors:\n' + errors.join('\n')); process.exit(1); }
+  if (!held) { console.error('Prey was never wrapped before being eaten'); process.exit(1); }
+  if (inj && !(inj.inj > 0 && inj.cut > 0)) { console.error('Damage did not injure the squid'); process.exit(1); }
   if (!levelsCleared) { console.error('Bot did not clear the first level'); process.exit(1); }
   console.log('OK');
 })().catch(e => { console.error(e); process.exit(1); });
