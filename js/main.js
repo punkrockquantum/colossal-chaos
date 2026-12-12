@@ -32,3 +32,8 @@ $('startBtn').onclick=()=>{initAudio();sfx.ui();setSong(0);$('title').classList.
 $('contBtn').onclick=()=>{initAudio();const s=load();$('title').classList.remove('on');level=clamp(s.level,0,LV.length-1);suit=s.suit||level;sq=newSquid(s.L||.3,s.str||1);setSong(clamp(s.level,0,4));startLevel()};
 // Test hook used by tests/smoke.js to drive the game headlessly.
 window.__game={forceWhale(){spawnWhale()},get grabbing(){return !!grab},tap(){grabTap(false)},get target(){return LV[level].target},giant(){const o=PRED[level];PRED[level]=['rival'];spawnPredator();PRED[level]=o},get battle(){return battleI},get audio(){return AC&&AC.state},get heat(){return heat},set spd(v){SPD=v},steer(a,d){sq.ta=a;if(d)dash(a)},get mats(){return mats},get level(){return level},get state(){return state},get sq(){return sq},get whales(){return whales},get creatures(){return creatures},setLevel(l){level=l},win(){level=4;sq.L=13;matsHave=9}};
+
+// Installable web app: register the offline service worker when served over http(s).
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
+  addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})});
+}

@@ -4,7 +4,31 @@
 
 It's plain HTML, CSS and JavaScript drawn on a canvas, with no build step, no dependencies and no image or audio files. All the art is drawn in code and all the sound is synthesized with the Web Audio API.
 
-## Play it
+## Play it online
+
+Once GitHub Pages is switched on (below), the game is live at:
+
+**https://punkrockquantum.github.io/squids-have-feelings-too/**
+
+Open it in any browser. It's an installable web app:
+
+- **iPhone or iPad (Safari):** tap Share, then **Add to Home Screen**.
+- **Android (Chrome):** tap the menu, then **Install app** or **Add to Home screen**.
+- **Desktop Chrome or Edge:** click the install icon in the address bar.
+
+Installed, it opens full-screen with its own icon. After the first visit it also works offline.
+
+### Switching on GitHub Pages (one time)
+
+1. In the repo on GitHub, go to **Settings → Pages**.
+2. Under **Build and deployment**, set **Source** to **GitHub Actions**.
+3. Go to **Actions → Deploy to GitHub Pages → Run workflow**, or push any commit to `main`.
+
+From then on, every push to `main` redeploys automatically through `.github/workflows/pages.yml`.
+
+GitHub only allows Pages on a **private** repository with a paid plan (Pro, Team or Enterprise). On a free plan, make the repository public first under **Settings → General → Danger Zone → Change visibility**.
+
+## Run it locally
 
 Serve the folder with any static web server:
 
@@ -64,6 +88,9 @@ Finish level 5 to reach the beach. Progress saves in the browser between levels.
 | `js/grapple.js` | Grappling battles: grabbing, arm wrapping, squeeze and bite, enemy counter-attacks |
 | `js/render.js` | All drawing: background, squid, creatures, whales, materials, HUD, beach ending |
 | `js/main.js` | Main loop, title screen, start buttons, test hook |
+| `manifest.webmanifest`, `icons/` | Web-app name, colors and home-screen icons |
+| `sw.js` | Service worker that caches the game for instant loads and offline play |
+| `.github/workflows/pages.yml` | Deploys the game to GitHub Pages on every push to `main` |
 | `tools/build.js` | Bundles everything into `dist/colossal-squid.html` |
 | `tests/smoke.js` | Headless bot that plays the game and fails on errors |
 

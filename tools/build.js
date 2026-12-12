@@ -12,6 +12,9 @@ html = html.replace(/<script src="([^"]+)"><\/script>/g, (_, src) =>
   // Keep "</script" inside code from closing the tag early.
   `<script>\n${read(src).replace(/<\/script/gi, '<\\/script')}</script>`);
 
+// The single file has no manifest, icons or service worker next to it.
+html = html.replace(/<link rel="(manifest|icon|apple-touch-icon)"[^>]*>\n/g, '');
+
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
 const out = path.join(root, 'dist', 'colossal-squid.html');
 fs.writeFileSync(out, html);
