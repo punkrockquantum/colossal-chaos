@@ -11,7 +11,7 @@ function startGrab(o,kind,dmg0){
   if(sq.hold)finishHold();
   const ca=Math.cos(o.a),sa=Math.sin(o.a),b=bodyOf(o,kind),rx=sq.x-o.x,ry=sq.y-o.y;
   grab={o,kind,b,u:clamp((rx*ca+ry*sa)/o.len,b.lo+.05,b.hi-.05),side:(-rx*sa+ry*ca)>=0?1:-1,grip:75,t:0,hitT:kind==='whale'?2:1.6,squeeze:0};
-  o.grabbed=1;o.hp-=dmg0;o.flash=.3;sq.dash=0;sq.kx=sq.ky=0;slowmo=.5;shake=.6;
+  o.grabbed=1;o.hp-=dmg0;envenom(o);o.flash=.3;sq.dash=0;sq.kx=sq.ky=0;slowmo=.5;shake=.6;
   texts.push({x:sq.x,y:sq.y-sq.L*.6,t:'WRAPPED!',c:'#ffd27a',life:1.6});
   toast('Wrapped! Tap fast to squeeze, double tap to bite');sfx.wrap();
   if(kind==='whale')for(let i=0;i<8;i++)o.scars.push({x:clamp(grab.u+rnd(-.06,.06),-.38,.47),y:rnd(-.08,.06),r:rnd(.006,.012),s:false});
@@ -28,7 +28,7 @@ function grabTap(bite){
   const ratio=g.o.len/sq.L,eff=power()*clamp(1/ratio,.6,1.5);
   if(bite){
     if(sq.en<15){if(T-lastEnLow>1.5){toast('Jet is recharging');lastEnLow=T}return}
-    sq.en-=15;const d=(9+3*level)*eff;g.o.hp-=d;g.o.flash=.2;g.grip=Math.min(100,g.grip+4);shake=.3;sfx.beak();
+    sq.en-=15;const d=(9+3*level)*eff;g.o.hp-=d;envenom(g.o);g.o.flash=.2;g.grip=Math.min(100,g.grip+4);shake=.3;sfx.beak();
     const A=grabAnchor();texts.push({x:A.x,y:A.y,t:'Bite -'+Math.round(d),c:'#fff2c0',life:1});
     for(let i=0;i<8;i++)parts.push({x:A.x,y:A.y,vx:rnd(-1,1)*sq.L*.6,vy:rnd(-1,1)*sq.L*.6,life:.6,max:.6,r:sq.L*.025,k:'bit'});
   }else{

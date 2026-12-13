@@ -57,26 +57,21 @@ This writes `dist/colossal-squid.html`, one self-contained file with all the CSS
 | Double tap | Jet-dash. Dash into a hunter or whale to grab it |
 | Tap fast (while grappling) | Squeeze tighter and keep your grip |
 | Double tap (while grappling) | Bite with your beak (uses jet) |
-| Ability buttons (bottom left) | Ink, Flash, Frenzy, once unlocked |
+| Ability buttons (bottom left) | Your cephalopod's abilities, once unlocked |
+| Tap fast (while trapped) | Struggle out of a jig, net or claw. Double tap struggles harder (uses jet) |
 
 ## How it plays
 
-- **Grow.** Touch anything smaller than you and your arms wrap it, hold it while it struggles, and you eat it. There's no size cap: you keep growing all game. Past each level's goal, ordinary meals add less and less, but battles keep paying off. Every meal also adds a little **Strength** (up to ×8), which raises the damage you deal and lowers the damage you take. The camera pulls back more slowly than you grow, so you visibly fill more of the screen. Each cleared level gives you a 25% growth spurt.
-- **Beat big hunters to grow fast.** Beating a hunter or whale grows you and adds strength in proportion to its size. A giant squid three times your length is worth far more than a shark your own size.
-- **Size has a cost.** The bigger you get, the lower your **Agility**. You turn more slowly, dashes are shorter, slower and use more jet, the jet recharges more slowly, and you're an easier target: hunters strike from further away and their hits land harder.
-- **Noise.** Dashing and being big raise the Noise meter. Noise draws sperm whales, sharks and giant squid to you sooner and in greater numbers, and makes them faster and quicker to lunge. The bigger you get, the more hunters can be after you at once: up to 2 in the first level, rising to 6 in the last.
-- **Battles.** Hunters stalk you, flash red, then lunge. Dash into one, or into a sperm whale, and you grab on: your eight arms and two tentacles wrap around its body and crush it, while it thrashes, drags you around and bites back. Tap fast to keep your grip and squeeze, and double tap to bite with your beak. If your grip runs out you're shaken loose. Grabbing a whale near its head lands more damage, but its jaws hit much harder. Dashing in mid-lunge lands a counter for extra damage. Beating something bigger than you feeds you more and raises your **Strength**, which multiplies your damage and reduces the damage you take. If you lose, it's game over and the level restarts from the beginning.
+- **Hunt like a real colossal squid.** You're a slow ambush predator. Get close to anything smaller than you and your tentacles shoot out, grab it and reel it in. Eating takes time: your arms are busy, you swim at half speed, and a hard hit makes you drop your meal.
+- **Grow.** There's no size cap and growth is fast: every meal makes you bigger and adds a little **Strength** (up to ×8). Strength raises the damage you deal and lowers the damage you take. Past each level's goal, meals add less and less, but battles keep paying off. The camera pulls back more slowly than you grow, and each cleared level gives a 30% growth spurt.
+- **Size makes you slow.** Compared with your body length, a big squid swims, turns and dashes more slowly than a small one, while hunters keep their pace. Your dash still lasts longer and hits harder as you grow, up to each level's limit.
+- **Giant eyes.** The colossal squid has the largest eyes of any animal. You see further into the dark, spot whales by the glow they stir up, and get distance warnings on whales and hunters.
+- **Beat big hunters to grow fast.** Beating a hunter or whale grows you and adds strength in proportion to its size.
 - **Wounds.** Every hit wounds you. Wounds cut your strength, speed and agility (up to 40% less power and 35% less speed) and loosen your grip in battle. You can see them: pale scars on the mantle, and arms and tentacles torn short with raw stumps. They heal slowly when you avoid fights, faster when you eat or win, and fully at the end of each level.
 - **Only big hunters must be fought.** Sharks, rival squid and other hostile species smaller than about 80% of your length are just prey. Bigger ones get a red ring and have to be battled.
-- **Abilities.** Later levels unlock new powers. Their buttons sit bottom left and show their cooldowns:
-
-| From level | Ability | Effect |
-| --- | --- | --- |
-| 2 | Ink cloud (12 s cooldown) | Blinds nearby hunters and whales, lowers your Noise, and breaks you out of a grapple |
-| 3 | Swivel hooks (always on) | Hooks on your arms: grip slips 40% slower, squeezes do 50% more damage |
-| 4 | Photophore flash (18 s cooldown) | Stuns and sears every threat nearby. Mid-grapple, it restores grip |
-| 5 | Feeding frenzy (28 s cooldown) | 7 s of double damage, faster swimming, half-cost dashes and a grip that never slips |
-
+- **Abilities.** Each cephalopod unlocks four abilities, one per level from level 2 (see the table below). Their buttons sit bottom left and show their cooldowns.
+- **Humans.** Depending on your cephalopod, people join the hunt in later levels. Fishing boats drop glowing jigs, trawl nets sweep across the screen, spearfishing divers aim and fire, and research submersibles blind you with floodlights and grab you with a claw. If you're trapped, tap fast (double tap to struggle harder) to break free.
+- **Never impossible.** Each death on a level makes its hunters and humans 20% weaker (up to 60%) until you clear it.
 - **Build the suit.** Each level asks you to reach a size and collect a material, which builds one part of your land suit:
 
 | # | Zone | Material | Suit part |
@@ -89,6 +84,19 @@ This writes `dist/colossal-squid.html`, one self-contained file with all the CSS
 
 Finish level 5 to reach the beach. Progress saves in the browser between levels.
 
+## Cephalopods
+
+Reaching California unlocks the next cephalopod, one per finished game. Pick it with **Cephalopods** on the title screen. Each one plays differently, based on how the real animal behaves, and each is harder than the last:
+
+| # | Cephalopod | Real behaviour in the game | Abilities (levels 2–5) | Extra enemies |
+| --- | --- | --- | --- | --- |
+| 1 | Colossal squid | Slow ambush hunter with long hooked tentacles and giant eyes | Ink cloud, Swivel hooks, Photophore flash, Feeding frenzy | — |
+| 2 | Humboldt squid | Fast, aggressive pack hunter, thin-skinned, drawn to light | Pack call, Red-white strobe, Sprint jets, Feeding frenzy | Fishing jigs, sea lions |
+| 3 | Giant cuttlefish | Slow but agile, master of camouflage, hypnotic colour waves | Camouflage, Passing clouds, Ink decoy, Cuttlebone hover | Spearfishing divers, dolphins |
+| 4 | Mimic octopus | No tentacles (short reach), impersonates venomous animals, regrows arms fast | Lionfish mimic, Sea-snake mimic, Ink cloud, Shell den | Trawl nets, moray eels |
+| 5 | Vampire squid | Weak fighter that eats drifting marine snow with long filaments | Pineapple posture, Glowing mucus, Decoy arm tip, Oxygen-minimum zone | Research submersibles, anglerfish |
+| 6 | Blue-ringed octopus | Tiny and fragile, but every bite and grapple poisons | Warning rings, Full venom sacs, Ink cloud, Shell den | Trawl nets, divers, moray eels |
+
 ## Code layout
 
 | File | What's in it |
@@ -99,7 +107,10 @@ Finish level 5 to reach the beach. Progress saves in the browser between levels.
 | `js/audio.js` | Web Audio engine: generative music per zone, battle layer, sound effects |
 | `js/game.js` | State, saving, UI cards, spawning, input, simulation, whale and predator AI |
 | `js/grapple.js` | Grappling battles: grabbing, arm wrapping, squeeze and bite, enemy counter-attacks |
-| `js/abilities.js` | Wounds and torn arms, wrapping and eating prey, unlockable abilities |
+| `js/species.js` | The six cephalopods, their stats and real-life facts, difficulty scaling, unlocks and the selector |
+| `js/abilities.js` | Abilities and defences, wounds and torn arms, tentacle strikes and eating, venom, marine snow, pack-mates |
+| `js/humans.js` | Human threats: fishing jigs, trawl nets, spearfishing divers, research submersibles |
+| `js/bodies.js` | Drawing the cuttlefish, octopus and vampire squid body plans |
 | `js/render.js` | All drawing: background, squid, creatures, whales, materials, HUD, beach ending |
 | `js/main.js` | Main loop, title screen, start buttons, test hook |
 | `manifest.webmanifest`, `icons/` | Web-app name, colors and home-screen icons |
@@ -120,4 +131,4 @@ npx playwright install chromium
 npm test
 ```
 
-The smoke test starts a local server and plays the game on an iPhone-sized viewport at 4× speed using `window.__game`. It fails on any page error, if prey is never wrapped before being eaten, if damage doesn't wound the squid, or if the bot can't clear the first level.
+The smoke test starts a local server and plays the game on an iPhone-sized viewport at 4× speed using `window.__game`. Set `CEPH=0`…`5` to play a different cephalopod. It fails on any page error, if prey is never wrapped before being eaten, if damage doesn't wound the squid, or if the bot can't clear the first level.

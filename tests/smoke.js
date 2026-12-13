@@ -11,6 +11,7 @@ const { chromium, devices } = require('playwright');
 const ROOT = path.join(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const TICKS = Number(process.env.TICKS || 500);
+const CEPH = Number(process.env.CEPH || 0);   // which cephalopod to play (0 = colossal squid)
 
 const server = http.createServer((req, res) => {
   const p = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html'));
@@ -29,6 +30,7 @@ const server = http.createServer((req, res) => {
   page.on('console', m => { if (m.type() === 'error' && !/fonts\.g/.test(m.text())) errors.push(m.text()); });
 
   await page.goto(url);
+  await page.evaluate(i => { localStorage.clear(); __game.setCeph(i); }, CEPH);
   await page.tap('#startBtn');
   await page.click('#msgCard .btn');
   await page.evaluate(() => { __game.spd = 4; });
@@ -39,13 +41,14 @@ const server = http.createServer((req, res) => {
       const g = __game, s = g.sq;
       if (g.state !== 'play') return g.state;
       if (g.holding) window.__held = (window.__held || 0) + 1;
+      if (g.trapped) { for (let i = 0; i < 3; i++) g.tap(); if (Math.random() < .3) g.steer(0, true); return 'play'; }
       if (g.grabbing) { for (let i = 0; i < 3; i++) g.tap(); if (Math.random() < .2) g.steer(0, true); if (g.level >= 4 && s.hp < 60) g.use('frenzy'); if (s.hp < 30) g.use('ink'); return 'play'; }
       const threats = [...g.whales, ...g.creatures.filter(c => c.pred)];
       for (const w of threats) {
         const d = Math.hypot(w.x - s.x, w.y - s.y);
         if (['windup', 'charge', 'lunge'].includes(w.st) && d < w.len * 1.6) {
           const a = Math.atan2(w.y - s.y, w.x - s.x);
-          g.use('flash');
+          for (const id of g.abilities) g.use(id);
           // Counter when healthy, otherwise dodge sideways.
           g.steer(s.hp > 50 && Math.random() < .5 ? a : a + Math.PI / 2, true); return 'play';
         }
