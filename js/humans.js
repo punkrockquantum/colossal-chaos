@@ -33,8 +33,8 @@ function spawnHuman(k){
 function updateHumans(dt,scx,scy,sR){
   const kinds=SPC().hum.filter(k=>level>=HUM[k].from);
   if(kinds.length){
-    humanTimer-=dt*(1+.25*level)*enemyRate();
-    if(humanTimer<=0){humanTimer=rnd(20,30);if(humans.filter(h=>!h.gone).length<1+Math.floor(level/2))spawnHuman(kinds[Math.random()*kinds.length|0])}
+    humanTimer-=dt*(1+.1*level)*enemyRate();
+    if(humanTimer<=0){humanTimer=rnd(45,70);if(humans.filter(h=>!h.gone).length<1)spawnHuman(kinds[Math.random()*kinds.length|0])}
   }
   const L=sq.L;
   for(const h of humans){

@@ -40,7 +40,7 @@ function suitList(){return LV.map((l,i)=>`<li class="${i<suit?'done':''}"><b>${i
 
 function startLevel(){
   const l=LV[level];
-  hideCard();state='intro';goalL=Math.min(l.target*2,Math.max(l.target,Math.round(sq.L*1.2*10)/10));
+  hideCard();state='intro';goalL=Math.min(l.target*1.5,Math.max(l.target,Math.round(sq.L*1.15*10)/10));
   const hum=SPC().hum.filter(k=>HUM[k].from===level).map(k=>HUM[k].n.toLowerCase());
   card(`<p class="k">${SPC().name} · Level ${level+1} of 5 · ${l.depth}</p><h2>${l.name}</h2>
    ${level===0?`<p><i>${SPC().sci}</i>. ${SPC().fact}</p><p><b>${SPC().play}</b></p>`:''}${hum.length?`<p><b>New danger: humans.</b> Watch for the ${hum.join(' and ')}. If one traps you, tap fast to struggle free.</p>`:''}${levelDeaths?`<p><b>The sea shows mercy:</b> hunters and humans are ${Math.round(mercy()*100)}% weaker until you clear this level.</p>`:''}
@@ -52,7 +52,7 @@ function beginPlay(){
   state='play';levelStartL=sq.L;levelStartStr=sq.str;setSong(level);matsHave=0;creatures=[];whales=[];mats=[];parts=[];rings=[];texts=[];inks=[];
   sq.x=0;sq.y=0;sq.hp=100;sq.en=100;sq.dash=0;sq.inv=1.5;sq.kx=sq.ky=0;
   for(const a of sq.arms)for(const p of a.p){p.x=sq.x-.3*sq.L;p.y=sq.y}
-  whaleTimer=LV[level].whale[1];heat=0;predTimer=14;grab=null;slowmo=0;snatches=[];sq.hold=null;humans=[];spears=[];trap=null;humanTimer=rnd(12,20);resetAbilities();
+  whaleTimer=LV[level].whale[1];heat=0;predTimer=rnd(18,26);grab=null;slowmo=0;snatches=[];sq.hold=null;humans=[];spears=[];trap=null;humanTimer=rnd(35,50);resetAbilities();
   cam.view=sq.L*6.5;updateCam(0,true);
   for(let i=0;i<28;i++)spawnCreature(true);
   $('hud').style.display='block';$('aud').style.display='flex';$('abil').style.display='flex';
@@ -82,7 +82,7 @@ function spawnMat(x,y){
 function spawnWhale(){
   const a=rnd(0,TAU),d=viewR*(1.2+.3*ST().eye),len=sq.L*LV[level].ratio*rnd(.9,1.1);
   const w={x:sq.x+Math.cos(a)*d,y:sq.y+Math.sin(a)*d,a:a+Math.PI,len,maxhp:(70+25*level)*(.7+.3*sq.str)*enemyHp(),st:'hunt',stT:0,click:0,jaw:0,air:rnd(38,58),
-    pat:2.5+level*.6,stun:0,hitCd:0,tail:0,flash:0,v:0,ca:0,scars:[],wr:[]};
+    pat:1.8+level*.3,stun:0,hitCd:0,tail:0,flash:0,v:0,ca:0,scars:[],wr:[]};
   w.hp=w.maxhp;
   for(let i=0;i<14;i++)w.scars.push({x:rnd(.22,.48),y:rnd(-.085,.06),r:rnd(.005,.013),s:Math.random()<.35});
   for(let i=0;i<16;i++)w.wr.push({x:rnd(-.36,.15),y:rnd(-.06,.06),l:rnd(.02,.05)});
@@ -157,7 +157,7 @@ function levelDone(){
       [...(nu?[{t:'Play as the '+nu.name,f:()=>{$('msg').classList.remove('end');hideCard();ceph=CEPH.indexOf(nu);newGame()}}]:[]),{t:'Choose cephalopod',alt:!!nu,f:()=>{$('msg').classList.remove('end');hideCard();showSelector()}}])},5200);
     return;
   }
-  const preL=sq.L;sq.L*=1.3;addStr(.15);healInj(1);levelDeaths=0;setTimeout(()=>sfx.spurt(),900);
+  const preL=sq.L;sq.L*=1.2;addStr(.15);healInj(1);levelDeaths=0;setTimeout(()=>sfx.spurt(),900);
   level++;save();
   card(`<p class="k">${l.name} cleared · ${LV[level].miles.toLocaleString()} miles to California</p><h2>${l.part} built</h2><p>${l.partD}</p><p><b>Growth spurt:</b> ${fmtLen(preL)} → ${fmtLen(sq.L)} · Strength ×${sq.str.toFixed(2)} · your torn arms have regrown</p><ul>${suitList()}</ul>`,
     [{t:'Rise to the '+LV[level].name,f:()=>{hideCard();startLevel()}}]);
@@ -229,10 +229,14 @@ function update(dt){
   if(sq.dash>0)heat+=(95+level*10)*dt;
   heat+=(30*sizeR*S.noise*(has('cuttlebone')?.5:1)+7*level-heat)*(1-Math.exp(-dt*.15));heat=clamp(heat,0,100);
   if(heat>70&&T-heatWarn>20){heatWarn=T;toast('Your thrashing is drawing hunters!')}
-  predTimer-=dt*(.25+heat/28)*(.6+sizeR*.8)*enemyRate();
-  if(predTimer<=0){predTimer=rnd(10,15);if(creatures.filter(c=>c.pred&&c.st!=='leave'&&c.st!=='flee').length<Math.min(2+level+(SPC().diff>=3?1:0),1+Math.floor(heat/30)+Math.floor(sizeR*1.5)))spawnPredator()}
-  whaleTimer-=dt*(.6+heat/40)*(.7+sizeR*.6)*enemyRate();
-  if(whaleTimer<=0){whaleTimer=lv.whale[2]*rnd(.8,1.2);if(whales.filter(w=>w.st!=='leave').length<lv.whale[0]+(level>=1&&heat>70?1:0)+(level>=3&&heat>90?1:0))spawnWhale()}
+  // Encounters are spaced out like in the wild: big predators are a small share of the animals around you,
+  // usually one at a time. Noise and size bring them sooner, but never in swarms.
+  const huntersOn=creatures.filter(c=>c.pred&&c.st!=='leave'&&c.st!=='flee').length,whalesOn=whales.filter(w=>w.st!=='leave'&&w.st!=='flee').length;
+  const cap=1+(level>=1&&heat>50?1:0);
+  predTimer-=dt*(.5+heat/100)*(.8+.4*sizeR)*enemyRate();
+  if(predTimer<=0){predTimer=rnd(22,34);if(huntersOn<cap&&huntersOn+whalesOn<=cap)spawnPredator()}
+  whaleTimer-=dt*(.6+heat/80)*enemyRate();
+  if(whaleTimer<=0){whaleTimer=lv.whale[2]*rnd(1.4,1.9);if(whalesOn<1&&huntersOn<2)spawnWhale()}
   for(const w of whales)updateWhale(w,dt,cruise,scx,scy,sR);
   whales=whales.filter(w=>!w.dead);
   updateHumans(dt,scx,scy,sR);if(state!=='play')return;
@@ -328,10 +332,12 @@ function whaleDefeated(w){
         texts.push({x:w.x,y:w.y,t:'Whale defeated',c:'#ffd27a',life:2});
         if(LV[level].mat==='amber'&&matsHave<LV[level].need)mats.push({x:w.x,y:w.y,type:'amber',t:0,drop:1});
 }
-function initPred(c){c.pred=1;c.maxhp=c.hp=(35*(c.len/sq.L)+12*level)*(.6+.4*sq.str)*enemyHp();c.st='stalk';c.stT=0;c.stun=0;c.hitCd=0;c.flash=0;c.give=rnd(25,40)}
+function initPred(c){c.pred=1;c.maxhp=c.hp=(35*(c.len/sq.L)+12*level)*(.6+.4*sq.str)*enemyHp();c.st='stalk';c.stT=0;c.stun=0;c.hitCd=0;c.flash=0;c.give=rnd(14,22)}
 function spawnPredator(){
-  const pool=predPool(),k=pool[Math.random()*pool.length|0],s=SP[k];
-  const big=k==='rival',len=sq.L*(big?rnd(2.2,3.2)+.25*level:rnd(1.05,1.5)+.1*level),a=rnd(0,TAU),d=viewR*rnd(1.1,1.4)+(big?len*.5:0);
+  // Giant squid fights are rare in the wild, so only about 1 in 4 encounters is with one.
+  const pool=predPool(),others=pool.filter(k=>k!=='rival');
+  const k=pool.includes('rival')&&(Math.random()<.25||!others.length)?'rival':others[Math.random()*others.length|0],s=SP[k];
+  const big=k==='rival',len=sq.L*(big?rnd(1.7,2.5)+.1*level:rnd(1.05,1.4)+.05*level),a=rnd(0,TAU),d=viewR*rnd(1.1,1.4)+(big?len*.5:0);
   const c={k,s,len,x:sq.x+Math.cos(a)*d,y:sq.y+Math.sin(a)*d,a:a+Math.PI,wa:a+Math.PI,t:0,wf:8,v:0,cd:0,bob:rnd(0,TAU)};
   if(big){c.body=newSquid(len);for(const arm of c.body.arms){if(arm.ten)arm.len=1.6;for(const p of arm.p){p.x=c.x;p.y=c.y}}}
   initPred(c);creatures.push(c);toast(big?`A giant squid ${(len/sq.L).toFixed(1)}× your size is hunting you!`:`A ${s.n} heard you…`);sfx.growl();
@@ -351,7 +357,7 @@ function updatePred(c,dt,cruise,scx,scy,sR,d){
     sp=cruise*(2.1+.08*level);turn=.6;ta=c.ca;
     const hx=c.x+Math.cos(c.a)*c.len*.4,hy=c.y+Math.sin(c.a)*c.len*.4;
     if(hyp(hx-scx,hy-scy)<c.len*.1+sR&&sq.dash<=0&&sq.inv<=0){
-      damage((14+4*level)*clamp(c.len/sq.L,.8,2),hx,hy,(c.s.kind==='squid'?'Torn apart by a ':'Killed by a ')+n);sfx.bite();onHitBy(c);c.st='recover';c.stT=1.2;
+      damage((14+4*level)*clamp(c.len/sq.L,.8,2),hx,hy,(c.s.kind==='squid'?'Torn apart by a ':'Killed by a ')+n);sfx.bite();onHitBy(c);c.st='recover';c.stT=1.2;if(Math.random()<.35){c.st='leave';texts.push({x:c.x,y:c.y,t:'It swims off with a mouthful',c:'#ffb090',life:1.6})}
       if(state!=='play')return;
     }
     if(c.stT<=0){c.st='recover';c.stT=1}
@@ -372,6 +378,7 @@ function updatePred(c,dt,cruise,scx,scy,sR,d){
     const dmg=(18+3*level)*(counter?1.6:1)*clamp(sq.L/c.len,.7,1.3)*power()*(1+.6*dashPow());
     c.hp-=dmg;c.hitCd=.45;c.stun=.7;c.flash=.25;shake=.25;sfx.hit();
     if(counter){c.st='recover';c.stT=1.2}
+    if(c.hp>0&&c.hp<c.maxhp*.5&&!grab&&Math.random()<.5){c.st='flee';toast(`The wounded ${n} retreats`)}
     texts.push({x:px,y:py,t:(counter?'Counter! -':'-')+Math.round(dmg),c:'#fff2c0',life:1.2});
     for(let i=0;i<12;i++)parts.push({x:px,y:py,vx:rnd(-1,1)*sq.L,vy:rnd(-1,1)*sq.L,life:.7,max:.7,r:sq.L*.03,k:'bit'});
     if(c.hp<=0)predDefeated(c);
@@ -382,7 +389,7 @@ function updatePred(c,dt,cruise,scx,scy,sR,d){
 }
 function predDefeated(c){
       const n=c.s.n,ratio=c.len/sq.L,old=sq.L;c.dead=1;
-      grow(sq.L*sq.L*.25*ratio*ratio,true);addStr(.04*ratio**1.5);healInj(.15+.1*ratio);sq.hp=Math.min(100,sq.hp+30+15*Math.max(0,ratio-1));sfx.victory();
+      grow(sq.L*sq.L*.25*Math.min(ratio,2.5)**2,true);addStr(.04*ratio**1.5);healInj(.15+.1*ratio);sq.hp=Math.min(100,sq.hp+30+15*Math.max(0,ratio-1));sfx.victory();
       toast(ratio>1.8?`You defeated a ${n} ${ratio.toFixed(1)}× your size!`:`You beat the ${n} and ate it!`);
       texts.push({x:c.x,y:c.y,t:'Victory',c:'#ffd27a',life:2});texts.push({x:sq.x,y:sq.y-sq.L*.5,t:`+${fmtLen(sq.L-old)} · Strength ×${sq.str.toFixed(2)}`,c:'#9fe7e4',life:2.2});
 }
@@ -394,7 +401,7 @@ function dashPow(){return Math.min(bulk(),dashCap())}
 function addStr(x){sq.str=Math.min(8,sq.str+x/sq.str**1.5)}
 // No hard size cap: you always keep growing, but past a soft ceiling (a multiple of this level's goal) each gain shrinks.
 // Battles have a much higher ceiling than ordinary meals, so beating big hunters is how you get huge.
-function grow(a2,battle){const t=LV[level].target,M=t*(battle?2.5:2),k=1/(1+(sq.L/M)**8);sq.L=Math.sqrt(sq.L*sq.L+a2*k)}
+function grow(a2,battle){const t=LV[level].target,M=t*(battle?1.7:1.4),k=1/(1+(sq.L/M)**8);sq.L=Math.sqrt(sq.L*sq.L+a2*k)}
 function hideHud(){for(const id of['hud','aud','abil'])$(id).style.display='none'}
 function abilityCard(){const got=abilList().filter(a=>a.lv<=level);if(!got.length)return '';const nw=got.find(a=>a.lv===level),old=got.filter(a=>a!==nw);return`<p class="k">Abilities</p><ul>${nw?`<li class="new"><b>New: ${nw.name}</b>${nw.passive?' (always on)':''}. ${nw.desc}</li>`:''}${old.length?`<li><b>Also yours</b> ${old.map(a=>a.name).join(', ')}</li>`:''}</ul>`}
 function fmtLen(m){return m<1?(m*100).toFixed(1)+' cm':m.toFixed(2)+' m'}

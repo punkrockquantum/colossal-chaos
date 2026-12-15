@@ -63,7 +63,7 @@ This writes `dist/colossal-squid.html`, one self-contained file with all the CSS
 ## How it plays
 
 - **Hunt like a real colossal squid.** You're a slow ambush predator. Get close to anything smaller than you and your tentacles shoot out, grab it and reel it in. Eating takes time: your arms are busy, you swim at half speed, and a hard hit makes you drop your meal.
-- **Grow.** There's no size cap and growth is fast: every meal makes you bigger and adds a little **Strength** (up to ×8). Strength raises the damage you deal and lowers the damage you take. Past each level's goal, meals add less and less, but battles keep paying off. The camera pulls back more slowly than you grow, and each cleared level gives a 30% growth spurt.
+- **Grow.** There's no size cap and growth is fast: every meal makes you bigger and adds a little **Strength** (up to ×8). Strength raises the damage you deal and lowers the damage you take. Past each level's goal, meals add less and less, but battles keep paying off. The camera pulls back more slowly than you grow, and each cleared level gives a 20% growth spurt.
 - **Size makes you slow.** Compared with your body length, a big squid swims, turns and dashes more slowly than a small one, while hunters keep their pace. Your dash still lasts longer and hits harder as you grow, up to each level's limit.
 - **Giant eyes.** The colossal squid has the largest eyes of any animal. You see further into the dark, spot whales by the glow they stir up, and get distance warnings on whales and hunters.
 - **Beat big hunters to grow fast.** Beating a hunter or whale grows you and adds strength in proportion to its size.
@@ -71,6 +71,7 @@ This writes `dist/colossal-squid.html`, one self-contained file with all the CSS
 - **Only big hunters must be fought.** Sharks, rival squid and other hostile species smaller than about 80% of your length are just prey. Bigger ones get a red ring and have to be battled.
 - **Abilities.** Each cephalopod unlocks four abilities, one per level from level 2 (see the table below). Their buttons sit bottom left and show their cooldowns.
 - **Humans.** Depending on your cephalopod, people join the hunt in later levels. Fishing boats drop glowing jigs, trawl nets sweep across the screen, spearfishing divers aim and fire, and research submersibles blind you with floodlights and grab you with a claw. If you're trapped, tap fast (double tap to struggle harder) to break free.
+- **Realistic encounters.** Big predators are a small share of the animals around you, usually one at a time (two at most when you're noisy). Like real predators, they give up if they can't catch you, often swim off after one successful bite, and retreat when badly hurt. Giant squid fights are rare. Sperm whales hunt alone.
 - **Never impossible.** Each death on a level makes its hunters and humans 20% weaker (up to 60%) until you clear it.
 - **Build the suit.** Each level asks you to reach a size and collect a material, which builds one part of your land suit:
 

@@ -67,8 +67,8 @@ function predPool(){return[...PRED[level],...SPC().extra.map(e=>EXTRA_KEY[e])]}
 // (up to 60%), so no level is ever impossible.
 let levelDeaths=0;
 function mercy(){return Math.min(.6,.2*levelDeaths)}
-function enemyDmg(){return(1.4+.07*SPC().diff)*(1-mercy())}
-function enemyRate(){return(1.2+.08*SPC().diff)*(1-mercy()*.8)}
+function enemyDmg(){return(1.8+.15*SPC().diff)*(1-mercy())}
+function enemyRate(){return(1+.05*SPC().diff)*(1-mercy()*.8)}
 function enemyHp(){return 1+.1*SPC().diff}
 
 /* ---------- unlocks ---------- */
