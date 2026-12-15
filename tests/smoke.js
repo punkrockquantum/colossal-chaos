@@ -41,6 +41,18 @@ const server = http.createServer((req, res) => {
       const g = __game, s = g.sq;
       if (g.state !== 'play') return g.state;
       if (g.holding) window.__held = (window.__held || 0) + 1;
+      if (g.isLand) {
+        // Land: stay wet, dodge hooks, snack on the way, head for the bar.
+        const L = g.land, U = L.U;
+        if (g.trapped) { for (let i = 0; i < 3; i++) g.tap(); return 'play'; }
+        for (const c of L.casts) if (Math.hypot(c.tx - s.x, c.ty - s.y) < c.r * 2.2) { g.steer(Math.atan2(s.y - c.ty, s.x - c.tx), s.en > 40); return 'play'; }
+        let t = null, bd = 3 * U;
+        if (L.hyd < 40) { bd = 1e9; for (const p of L.pools) { const d = Math.hypot(p.x * U - s.x, p.y * U - s.y); if (d < bd) { bd = d; t = { x: p.x * U, y: p.y * U }; } } }
+        if (!t) for (const f of L.food) { const d = Math.hypot(f.x * U - s.x, f.y * U - s.y); if (d < bd && f.y * U < s.y + U) { bd = d; t = { x: f.x * U, y: f.y * U }; } }
+        if (!t) t = { x: 0, y: -62.4 * U };
+        s.thr = .8; g.steer(Math.atan2(t.y - s.y, t.x - s.x), false); return 'play';
+      }
+      s.thr = s.hp < 50 ? .45 : .75;
       if (g.trapped) { for (let i = 0; i < 3; i++) g.tap(); if (Math.random() < .3) g.steer(0, true); return 'play'; }
       if (g.grabbing) { for (let i = 0; i < 3; i++) g.tap(); if (Math.random() < .2) g.steer(0, true); if (g.level >= 4 && s.hp < 60) g.use('frenzy'); if (s.hp < 30) g.use('ink'); return 'play'; }
       const threats = [...g.whales, ...g.creatures.filter(c => c.pred)];
@@ -57,7 +69,7 @@ const server = http.createServer((req, res) => {
       for (const c of g.creatures) if (c.len < s.L * .8) { const d = Math.hypot(c.x - s.x, c.y - s.y); if (d < bd) { bd = d; tgt = c; } }
       const grown = s.L >= g.target;
       for (const m of g.mats) { const d = Math.hypot(m.x - s.x, m.y - s.y); if (grown || d < bd * 2 || !tgt) { bd = d; tgt = m; } }
-      if (tgt) g.steer(Math.atan2(tgt.y - s.y, tgt.x - s.x), bd < s.L * 1.5 && s.en > 50);
+      if (tgt) g.steer(Math.atan2(tgt.y - s.y, tgt.x - s.x), bd < s.L * 1.2 && s.en > 70 && Math.random() < .3);
       return 'play';
     });
     if (st === 'done' || st === 'dead' || st === 'win') {

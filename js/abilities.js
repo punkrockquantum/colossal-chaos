@@ -107,7 +107,7 @@ function onHitBy(o){
   if(armorT>0||(fearT>0&&fearKind==='lion')){const d=(8+3*level)*power();o.hp-=d;o.stun=1;o.flash=.3;texts.push({x:o.x,y:o.y,t:(armorT>0?'Spiked -':'Stung -')+Math.round(d),c:'#ffd27a',life:1.2})}
   if(SPC().venom)envenom(o);
 }
-function dmgTakenMul(){return enemyDmg()/ST().armor*(armorT>0?.25:1)}
+function dmgTakenMul(){return enemyDmg()/ST().armor*(armorT>0?.25:1)*(perk('tough')?.9:1)}
 
 /* ---------- venom (blue-ringed octopus) ---------- */
 function envenom(o){
@@ -157,14 +157,16 @@ function tryStrike(){
   if(best){strikeCd=.5/ST().eat;startHold(best)}
 }
 function startHold(c){
+  if(c.bait){hookOnBait(c);return}
   c.dead=1;const r=Math.min(1.2,c.len/sq.L);
-  sq.hold={c,t:0,len0:c.len,x0:c.x,y0:c.y,reel:.25+.25*r,dur:(.7+2.2*r)/ST().eat};sq.eat=.5;
+  sq.hold={c,t:0,len0:c.len,x0:c.x,y0:c.y,reel:.25+.25*r,dur:(.7+2.2*r)/ST().eat/(perk('gulp')?1.2:1)};sq.eat=.5;
   snatch(c.x,c.y,c.len);sfx.squeeze();
 }
 function finishHold(){
   const h=sq.hold;if(!h)return;sq.hold=null;
+  if(h.c.land){landAte(h.c);return}
   const c=h.c,len=h.len0,old=sq.L,r=len/sq.L;
-  grow(4*len*len);sq.hp=Math.min(100,sq.hp+6+r*12);healInj(.02+.05*r);addStr(.01+.03*r);sfx.eat(r);
+  stat('meals');grow(4*len*len);sq.hp=Math.min(100,sq.hp+6+r*12);healInj(.02+.05*r);addStr(.01+.03*r);sfx.eat(r);
   texts.push({x:c.x,y:c.y,t:'+'+fmtLen(sq.L-old),c:'#9fe7e4',life:1});
   for(let i=0;i<6;i++)parts.push({x:c.x,y:c.y,vx:rnd(-1,1)*len,vy:rnd(-1,1)*len,life:.6,max:.6,r:len*.08,k:'bit'});
 }

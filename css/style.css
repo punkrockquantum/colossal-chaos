@@ -66,3 +66,14 @@ li.new b{color:#ffd27a}
 .ceph.locked{opacity:.5;cursor:default}
 .ceph.locked b{color:var(--ink)}
 .ceph:focus-visible{outline:3px solid var(--foam);outline-offset:2px}
+.feats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:6px 0 14px;text-align:left}
+.feat{display:block;width:100%;background:#ffffff0d;border:1px solid #ffffff22;border-radius:12px;padding:8px 10px;color:var(--ink);font:400 13px/1.3 Barlow;text-align:left}
+button.feat{cursor:pointer}
+.feat b{display:block;font:700 17px 'Barlow Condensed',sans-serif;color:var(--foam)}
+.feat small{display:block;opacity:.85}
+.feat small.how{color:#ffd27a;margin-top:3px}
+.feat.locked{opacity:.55}
+.feat.locked b{color:var(--ink)}
+.feat.cur{border-color:var(--coral);box-shadow:0 0 0 1px var(--coral)}
+.feat:focus-visible{outline:3px solid var(--foam);outline-offset:2px}
+.card p.small{font-size:13px;opacity:.75}

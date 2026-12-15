@@ -1,7 +1,7 @@
 /* Colossal: squid to California — drawing the other cephalopod body plans: cuttlefish, octopus, vampire squid */
 'use strict';
 // Local coordinates are in body lengths, mantle toward +x, head at 0, arms trailing toward -x (see orient()).
-function playerPal(){return Object.assign({},PAL.pl,SPC().pal)}
+function playerPal(){const k=skinFeat();return Object.assign({},PAL.pl,SPC().pal,k&&k.pal?k.pal:{})}
 function suitBits(su,cx,rx,ry){
   if(su>=2){ctx.strokeStyle='#c99a3a';ctx.lineWidth=.012;for(const x of[cx-rx*.5,cx,cx+rx*.5]){ctx.beginPath();ctx.moveTo(x,-ry);ctx.quadraticCurveTo(x+.02,0,x,ry);ctx.stroke()}}
   if(su>=4){ctx.fillStyle='rgba(90,200,255,.22)';ctx.beginPath();ctx.ellipse(cx,0,rx*.8,ry*.6,0,0,TAU);ctx.fill()}
@@ -19,6 +19,7 @@ function eyeAt(x,y,r,P,pupil){
   else if(pupil==='bar'){ctx.fillRect(x-r*.7,y-r*.18,r*1.4,r*.36)}
   else{ctx.beginPath();ctx.ellipse(x,y,r*.55,r*.38,0,0,TAU);ctx.fill()}
   ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.arc(x-r*.3,y-r*.3,r*.22,0,TAU);ctx.fill();
+  drawAcc(x,y,r);
 }
 function drawAltBody(s,b){
   const L=s.L,P=playerPal(),su=suit;
@@ -66,7 +67,7 @@ function drawAltBody(s,b){
     eyeAt(-.025,-.025,.034,P,'');dome(su,-.03);
   }
   ctx.globalAlpha=1;ctx.restore();
-  const [ex,ey]=toW(s,L,-.03,.03);glow(ex,ey,L*.05,P.glow,(.45+.25*Math.sin(T*2))*(hideT>0?.2:1));
+  skinLights(s);const [ex,ey]=toW(s,L,-.03,.03);glow(ex,ey,L*.05,P.glow,(.45+.25*Math.sin(T*2))*(hideT>0?.2:1));
   if(b==='vampire'){for(const sg of[-1,1]){const[x,y]=toW(s,L,.3,sg*.08);glow(x,y,L*.06,'#6ab0ff',.6+.3*Math.sin(T*3+sg))}}
   if(b==='octopus'&&P.rings&&(fearT>0&&fearKind==='rings'))glow(s.x,s.y,L*.4,'#2a7cff',.5+.3*Math.sin(T*14));
 }

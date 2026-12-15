@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Colossal: squid to California</title>
-<meta name="claude:search" content="A mobile ocean survival game where you play a colossal squid that starts as a tiny juvenile in the abyss and grows by eating smaller sea creatures. Tap to steer, double tap to jet-dash, fight off hunting sperm whales and gather materials to build a suit for life on land. Five levels rise from the dark deep sea to a sunlit kelp forest and a California beach. It has a generative underwater soundtrack that builds during battles. Swimming fast and growing big raises a noise meter that draws sharks, rival squid and whales into battles. Similar to feeding-frenzy and grow-to-survive arcade games.">
+<meta name="claude:search" content="A mobile ocean survival game where you play a colossal squid that starts as a tiny juvenile in the abyss and grows by eating smaller sea creatures. Tap to steer, double tap to jet-dash, fight off hunting sperm whales and gather materials to build a suit for life on land. Five sea levels rise from the dark deep sea to a sunlit kelp forest, then a land level on a California beach ends at a tiki bar. It has a generative underwater soundtrack that builds during battles. Swimming fast and growing big raises a noise meter that draws sharks, rival squid and whales into battles. Similar to feeding-frenzy and grow-to-survive arcade games.">
 <meta name="theme-color" content="#01040a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -22,7 +22,7 @@
 <div id="hud">
   <div class="row"><div id="lvl"></div><div id="miles"></div></div>
   <div class="bars"><div class="bar"><i id="hpb"></i><span>Health</span></div><div class="bar en"><i id="enb"></i><span>Jet</span></div><div class="bar nz" id="nz"><i id="nzb"></i><span>Noise</span></div></div>
-  <div class="goals"><div class="goal" id="gSize"></div><div class="goal" id="gMat"></div><div class="goal" id="gStr"></div><div class="goal" id="gAg"></div><div class="goal" id="gJet"></div><div class="goal" id="gInj"></div></div>
+  <div class="goals"><div class="goal" id="gSize"></div><div class="goal" id="gMat"></div><div class="goal" id="gStr"></div><div class="goal" id="gAg"></div><div class="goal" id="gJet"></div><div class="goal" id="gInj"></div><div class="goal" id="gScent"></div></div>
   <div id="boss"><span id="bossN">SPERM WHALE</span><div class="bar"><i id="bossb"></i></div></div>
   <div id="grip">GRIP · TAP FAST TO SQUEEZE, DOUBLE TAP TO BITE<div class="bar"><i id="gripb"></i></div></div>
 </div>
@@ -34,17 +34,21 @@
   <p class="k">A survival odyssey from 3,000 m down</p>
   <h1>Colossal<br><em>to California</em></h1>
   <p>You hatch in the abyss as a 30 cm colossal squid. Eat anything smaller than you, survive the sperm whales, and build a suit that lets you walk out of the sea onto a California beach.</p>
-  <div class="how"><div><b>Tap</b>Swim toward where you tap</div><div><b>Double tap</b>Jet-dash. Dash into a hunter or whale to wrap your arms around it</div><div style="grid-column:1/-1"><b>Noise</b>Speed and size make noise. Noise draws sperm whales, sharks and rival squid that hunt you. Win the fight or restart the level.</div></div>
+  <div class="how"><div><b>Tap</b>Swim toward where you tap. Tap close to creep quietly, far away to swim fast</div><div><b>Double tap</b>Jet-dash. Dash into a hunter or whale to wrap your arms around it</div><div style="grid-column:1/-1"><b>Noise and time</b>Speed, jets and size make noise that draws sperm whales, sharks and rival squid. The longer you take over a level, the more of them find you anyway.</div></div>
   <button class="btn" id="startBtn" type="button">Dive in</button>
   <button class="btn alt" id="contBtn" type="button" style="display:none">Continue</button>
   <button class="btn alt" id="selBtn" type="button">Cephalopods</button>
+  <button class="btn alt" id="unlBtn" type="button">Unlocks &amp; looks</button>
   <p class="who" id="who">Playing as: Colossal squid</p>
 </div></div>
 <div class="ov" id="msg"><div class="card" id="msgCard"></div></div>
 
 <script src="js/core.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/progress.js"></script>
 <script src="js/species.js"></script>
+<script src="js/fauna.js"></script>
+<script src="js/land.js"></script>
 <script src="js/game.js"></script>
 <script src="js/grapple.js"></script>
 <script src="js/abilities.js"></script>

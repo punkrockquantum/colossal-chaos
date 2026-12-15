@@ -76,22 +76,22 @@ const UKEY='colossal-squid-ceph';
 function loadU(){try{return JSON.parse(localStorage.getItem(UKEY)||'null')||{n:0}}catch(e){return{n:0}}}
 function saveU(u){try{localStorage.setItem(UKEY,JSON.stringify(u))}catch(e){}}
 let unlocks=loadU();
-if(unlocks.sel>0&&unlocks.sel<=unlocks.n)ceph=unlocks.sel;
+if(unlocks.sel>0&&cephOpen(unlocks.sel))ceph=unlocks.sel;
 // Finishing a game unlocks the next cephalopod. Returns the newly unlocked one, if any.
 function unlockNext(){
-  if(unlocks.n>=CEPH.length-1)return null;
-  unlocks.n++;saveU(unlocks);return CEPH[unlocks.n];
+  while(unlocks.n<CEPH.length-1){const was=cephOpen(unlocks.n+1);unlocks.n++;saveU(unlocks);if(!was)return CEPH[unlocks.n]}
+  return null;
 }
 function stars(n){return '★'.repeat(n+1)+'☆'.repeat(CEPH.length-1-n)}
 function showSelector(){
   $('title').classList.remove('on');
   const items=CEPH.map((c,i)=>{
-    const open=i<=unlocks.n;
+    const open=cephOpen(i),f=featById('c'+i),fl=f&&featLine(f);
     return open
       ?`<button type="button" class="ceph${i===ceph?' cur':''}" data-i="${i}"><b>${c.name}</b><i>${c.sci}</i><span class="diff" aria-label="Difficulty ${c.diff+1} of ${CEPH.length}">${stars(c.diff)}</span><small>${c.play}</small></button>`
-      :`<div class="ceph locked"><b>Locked</b><span class="diff">${stars(c.diff)}</span><small>${i===unlocks.n+1?'Reach California once more to unlock the next cephalopod.':'Unlocks after an earlier one.'}</small></div>`;
+      :`<div class="ceph locked"><b>Locked</b><span class="diff">${stars(c.diff)}</span><small>${i===unlocks.n+1?'Reach California once more to unlock it, or ':'Unlock it with '}${fl?fl.how:''}.</small></div>`;
   }).join('');
-  card(`<p class="k">${unlocks.n} of ${CEPH.length-1} unlocked · one more each time you reach California</p><h2>Choose your cephalopod</h2><div class="cephs">${items}</div>`,
+  card(`<p class="k">${CEPH.filter((c,i)=>cephOpen(i)).length} of ${CEPH.length} unlocked · one more each time you reach California, or earn them with milestones</p><h2>Choose your cephalopod</h2><div class="cephs">${items}</div>`,
     [{t:'Back',alt:1,f:()=>{hideCard();showTitle()}}]);
   for(const b of document.querySelectorAll('.ceph[data-i]'))b.onclick=()=>{initAudio();sfx.ui();ceph=+b.dataset.i;hideCard();newGame()};
 }

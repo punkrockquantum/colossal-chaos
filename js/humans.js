@@ -7,6 +7,7 @@ const HUM={
  net:{n:'Trawl net',from:1,label:'Net'},
  diver:{n:'Spearfishing diver',from:2,label:'Diver'},
  rov:{n:'Research submersible',from:0,label:'Sub'},
+ boat:{n:'Fishing boat',from:4,label:'Boat'},   // kelp forest only, for every cephalopod
 };
 let humans=[],spears=[],trap=null,humanTimer=25;
 
@@ -24,6 +25,15 @@ function spawnHuman(k){
     const a=-Math.PI/2+rnd(-1,1),d=v*1.2,len=clamp(1.8,L*.55,L*2.5);
     humans.push({k,x:sq.x+Math.cos(a)*d,y:sq.y+Math.sin(a)*d,a:0,len,hp:3,st:'swim',t:rnd(2,3),kick:0,hitCd:0,stun:0});
     toast('A spearfishing diver has spotted you');
+  }else if(k==='boat'){
+    // A sport-fishing boat drifts over the kelp with baited hooks. The bait looks like any other fish,
+    // but it hangs on a line and does not flee. Grab it and you are hooked.
+    const h={k,x:sq.x+rnd(-.3,.3)*v,y:sq.y-v*1.05,t:0,life:rnd(38,50),vx:L*rnd(-.12,.12)};
+    humans.push(h);
+    const kinds=['anchovy','sardine','mackerel'];
+    for(let i=0;i<3;i++){const sk=kinds[i],s=SP[sk],off=(i-1)*v*.38+rnd(-.08,.08)*v,dep=sq.y+rnd(-.25,.45)*v;
+      creatures.push({k:sk,s,ls:Object.assign(makeLook(s),{k:sk}),len:L*rnd(.16,.3),x:h.x+off,y:h.y,a:Math.random()<.5?0:Math.PI,wa:0,t:rnd(0,9),wf:9,v:0,cd:0,bob:rnd(0,TAU),bait:h,off,dep})}
+    toast('A fishing boat drifts overhead. Some of these fish are bait on hooks');
   }else if(k==='rov'){
     const a=rnd(0,TAU),d=v*1.3,len=clamp(2.5,L*.5,L*2.5);
     humans.push({k,x:sq.x+Math.cos(a)*d,y:sq.y+Math.sin(a)*d,a:a+Math.PI,len,hp:3,st:'approach',t:0,life:30,claw:0,hitCd:0,stun:0});
@@ -31,7 +41,7 @@ function spawnHuman(k){
   }
 }
 function updateHumans(dt,scx,scy,sR){
-  const kinds=SPC().hum.filter(k=>level>=HUM[k].from);
+  const kinds=[...SPC().hum.filter(k=>level>=HUM[k].from),...(level===4?['boat','boat']:[])];
   if(kinds.length){
     humanTimer-=dt*(1+.1*level)*enemyRate();
     if(humanTimer<=0){humanTimer=rnd(45,70);if(humans.filter(h=>!h.gone).length<1)spawnHuman(kinds[Math.random()*kinds.length|0])}
@@ -39,6 +49,11 @@ function updateHumans(dt,scx,scy,sR){
   const L=sq.L;
   for(const h of humans){
     h.t+=dt;h.stun=(h.stun||0)-dt;h.hitCd=(h.hitCd||0)-dt;
+    if(h.k==='boat'){
+      h.life-=dt;h.x+=h.vx*dt;
+      if(h.life<=0||h.gone){h.y-=L*1.5*dt;h.x+=L*dt;if(h.y<sq.y-viewR*2.5)h.dead=1}
+      continue;
+    }
     if(h.k==='jig'){
       h.life-=dt;
       if(h.life<=0||h.gone){h.y-=L*3*dt;if(h.y<sq.y-viewR*2)h.dead=1;continue}
@@ -53,7 +68,7 @@ function updateHumans(dt,scx,scy,sR){
       if((h.x-sq.x)*h.dir>viewR*2.2)h.dead=1;
       // Anything inside the mouth is swept in.
       const inside=(px,py)=>(px-back)*h.dir>0&&(h.x-px)*h.dir>0&&Math.abs(py-h.y)<h.h/2;
-      for(const c of creatures)if(!c.pred&&!c.dead&&inside(c.x,c.y)&&Math.abs(c.x-h.x)<L*.4){c.dead=1;h.catch=(h.catch||0)+1}
+      for(const c of creatures)if(!c.pred&&!c.dead&&!c.bait&&inside(c.x,c.y)&&Math.abs(c.x-h.x)<L*.4){c.dead=1;h.catch=(h.catch||0)+1}
       if(!h.torn&&!trap&&denT<=0&&inside(scx,scy)&&Math.abs(scx-h.x)<sR+L*.3){trap={k:'net',h,prog:0};toast('Caught in a trawl net! Tap fast and dash to struggle free');sfx.bite();shake=.4}
     }else if(h.k==='diver'){
       const dx=sq.x-h.x,dy=sq.y-h.y,d=hyp(dx,dy),toS=Math.atan2(dy,dx);
@@ -101,29 +116,65 @@ function updateTrap(dt){
   if(h.dead){freeTrap();return}
   if(t.k==='jig'){h.y-=L*.5*dt;sq.x=lerp(sq.x,h.x,.2);sq.y=lerp(sq.y,h.y+L*.2,.2)}
   else if(t.k==='net'){sq.x=h.x-h.dir*L*.5;sq.y=lerp(sq.y,h.y,.05)}
+  else if(t.k==='hook'){sq.y=Math.max(h.y+L*.35,sq.y-L*.7*dt);sq.x=lerp(sq.x,t.bx,1-Math.exp(-dt*2));t.bx+=h.vx*dt;sq.a=-Math.PI/2+Math.sin(T*9)*.5;
+    if(Math.random()<dt*8)parts.push({x:sq.x,y:sq.y,vx:rnd(-1,1)*L,vy:rnd(-1,1)*L,life:.5,max:.5,r:L*.03,k:'bub'})}
   else{sq.x=lerp(sq.x,h.x+Math.cos(h.a)*h.len*.5,.2);sq.y=lerp(sq.y,h.y+Math.sin(h.a)*h.len*.5,.2)}
   sq.v=0;
   t.dmgT=(t.dmgT||0)-dt;
-  if(t.dmgT<=0){t.dmgT=1;sq.inv=0;damage(t.k==='net'?5:6,h.x,h.y,t.k==='jig'?'Hauled up onto a fishing boat':t.k==='net'?'Hauled up in a trawl net':'Captured by a research submersible')}
+  if(t.dmgT<=0){t.dmgT=1;sq.inv=0;damage(t.k==='net'?5:t.k==='hook'?(sq.y<h.y+L*.5?14:6):6,h.x,h.y,t.k==='jig'||t.k==='hook'?'Hauled up onto a fishing boat':t.k==='net'?'Hauled up in a trawl net':'Captured by a research submersible')}
 }
 function struggle(bite){
   if(!trap)return;
   if(bite){if(sq.en<10)return;sq.en-=10;trap.prog+=20*ST().str**.3;sfx.beak()}else{trap.prog+=9*ST().str**.3;sfx.squeeze()}
   shake=.15;
-  if(trap.prog>=100){texts.push({x:sq.x,y:sq.y-sq.L*.4,t:'Torn free!',c:'#9fe7e4',life:1.4});freeTrap()}
+  if(trap.prog>=100){stat('escapes');texts.push({x:sq.x,y:sq.y-sq.L*.4,t:'Torn free!',c:'#9fe7e4',life:1.4});freeTrap()}
 }
 function freeTrap(){
   const t=trap;if(!t)return;trap=null;const h=t.h;
   if(t.k==='jig'){h.gone=1;h.life=0}
   if(t.k==='net'){h.torn=1;sq.ky+=(sq.y>h.y?1:-1)*sq.L*5}
   if(t.k==='rov'){h.stun=2.5}
+  if(t.k==='line'){heat=100;h.t=3}
+  if(t.k==='hook'&&t.prog>=100){
+    // Snapping the line takes so much thrashing that every hunter in the kelp hears it.
+    h.life=Math.min(h.life,2);heat=100;predTimer=0;toast('You snapped the line, but your thrashing rang the dinner bell!');sfx.growl();
+    const on=creatures.filter(c=>c.pred&&c.st!=='leave'&&c.st!=='flee').length;if(on<2)setTimeout(()=>{if(state==='play')spawnPredator()},700);
+  }
   sq.inv=Math.max(sq.inv,1.2);sq.kx+=rnd(-1,1)*sq.L*2;
 }
 
 /* ---------- drawing ---------- */
+// Thin fishing line from the boat down to a baited hook, with a glint at the hook.
+function drawBaitLine(c){
+  const h=c.bait,L=sq.L;
+  ctx.strokeStyle='rgba(235,245,255,.35)';ctx.lineWidth=L*.006;ctx.beginPath();ctx.moveTo(h.x+c.off,h.y);ctx.lineTo(c.x,c.y);ctx.stroke();
+  ctx.strokeStyle='rgba(220,225,235,.8)';ctx.lineWidth=L*.008;ctx.beginPath();ctx.arc(c.x,c.y+c.len*.12,c.len*.12,0,Math.PI*1.2);ctx.stroke();
+  if(Math.sin(T*3+c.bob)>.85)glow(c.x,c.y,c.len*.4,'#ffffff',.5);
+}
+function updateBait(c,dt){
+  const h=c.bait,L=sq.L;
+  if(h.dead||h.gone||h.life<=0){c.y-=L*2*dt;if(c.y<sq.y-viewR*2)c.dead=1;return true}
+  const tx=h.x+c.off+Math.sin(c.t*.7+c.bob)*L*.15,ty=c.dep+Math.sin(c.t*1.3+c.bob)*L*.12;
+  c.x=lerp(c.x,tx,1-Math.exp(-dt*1.5));c.y=lerp(c.y,ty,1-Math.exp(-dt*.8));
+  c.a=(Math.cos(c.a)<0?Math.PI:0)+Math.sin(c.t*6)*.25;c.wf=12;c.v=0;
+  return true;
+}
+// Taking bait: the hook sets and the boat starts reeling you up.
+function hookOnBait(c){
+  c.dead=1;trap={k:'hook',h:c.bait,prog:0,bx:c.x};sq.hold=null;
+  toast('Hooked! That fish was bait. Tap fast to thrash free');sfx.bite();shake=.5;snatch(c.x,c.y,c.len);
+}
 function drawHumans(){
   const L=sq.L;
   for(const h of humans){
+    if(h.k==='boat'){
+      const w=Math.max(L*3,viewR*.45);
+      ctx.fillStyle='rgba(10,20,25,.85)';ctx.beginPath();ctx.moveTo(h.x-w/2,h.y);ctx.quadraticCurveTo(h.x,h.y+w*.22,h.x+w/2,h.y-w*.02);ctx.lineTo(h.x+w*.55,h.y-w*.05);ctx.lineTo(h.x-w*.5,h.y-w*.05);ctx.fill();
+      ctx.fillStyle='rgba(200,230,240,.25)';ctx.fillRect(h.x-w*.7,h.y-w*.06,w*1.4,w*.012);
+      ctx.strokeStyle='#222';ctx.lineWidth=L*.03;ctx.beginPath();ctx.moveTo(h.x-w*.46,h.y+w*.02);ctx.lineTo(h.x-w*.52,h.y+w*.07);ctx.stroke();
+      if(Math.random()<.3)parts.push({x:h.x-w*.52,y:h.y+w*.07,vx:-L*rnd(.5,1.5),vy:rnd(-.2,.2)*L,life:1,max:1,r:L*rnd(.02,.05),k:'bub'});
+      continue;
+    }
     if(h.k==='jig'){
       ctx.strokeStyle='rgba(230,240,255,.5)';ctx.lineWidth=L*.008;ctx.beginPath();ctx.moveTo(h.x,h.y-viewR*3);ctx.lineTo(h.x,h.y);ctx.stroke();
       ctx.save();ctx.translate(h.x,h.y);ctx.scale(h.r,h.r);
@@ -169,6 +220,7 @@ function drawHumans(){
       h.flash=(h.flash||0)-1/60;
     }
   }
+  if(trap&&trap.k==='hook'){ctx.strokeStyle='rgba(240,248,255,.85)';ctx.lineWidth=L*.012;ctx.beginPath();ctx.moveTo(trap.bx,trap.h.y);ctx.lineTo(sq.x,sq.y);ctx.stroke()}
   ctx.strokeStyle='#c8ccd0';ctx.lineWidth=L*.015;ctx.lineCap='round';
   for(const s of spears){const v=hyp(s.vx,s.vy);ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.lineTo(s.x-s.vx/v*s.len,s.y-s.vy/v*s.len);ctx.stroke()}
 }

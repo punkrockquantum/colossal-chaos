@@ -3,7 +3,7 @@
 const CACHE = 'colossal-__BUILD__';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
-  'js/core.js', 'js/audio.js', 'js/species.js', 'js/game.js', 'js/grapple.js','js/abilities.js', 'js/humans.js', 'js/bodies.js', 'js/render.js', 'js/main.js',
+  'js/core.js', 'js/audio.js', 'js/progress.js', 'js/species.js', 'js/fauna.js', 'js/land.js', 'js/game.js', 'js/grapple.js','js/abilities.js', 'js/humans.js', 'js/bodies.js', 'js/render.js', 'js/main.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'
 ];
 
