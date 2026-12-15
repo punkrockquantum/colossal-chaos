@@ -40,11 +40,11 @@ function suitList(){return LV.map((l,i)=>`<li class="${i<suit?'done':''}"><b>${i
 
 function startLevel(){
   const l=LV[level];
-  hideCard();state='intro';goalL=Math.min(l.target*1.5,Math.max(l.target,Math.round(sq.L*1.15*10)/10));
+  hideCard();state='intro';goalL=Math.max(l.target,Math.round(sq.L*1.5*10)/10);
   const hum=SPC().hum.filter(k=>HUM[k].from===level).map(k=>HUM[k].n.toLowerCase());
   card(`<p class="k">${SPC().name} · Level ${level+1} of 5 · ${l.depth}</p><h2>${l.name}</h2>
    ${level===0?`<p><i>${SPC().sci}</i>. ${SPC().fact}</p><p><b>${SPC().play}</b></p>`:''}${hum.length?`<p><b>New danger: humans.</b> Watch for the ${hum.join(' and ')}. If one traps you, tap fast to struggle free.</p>`:''}${levelDeaths?`<p><b>The sea shows mercy:</b> hunters and humans are ${Math.round(mercy()*100)}% weaker until you clear this level.</p>`:''}
-   <ul><li><b>Grow</b> to ${goalL} m (now ${sq.L.toFixed(2)} m)</li><li><b>Collect</b> ${l.need} × ${MAT[l.mat].n}${l.mat==='amber'?' (drifting, or dropped by beaten whales)':''}</li><li><b>Builds</b> ${l.part}</li><li><b>Dash power</b>: the bigger you grow, the harder, longer and further you dash and the harder dash strikes hit, up to this level's limit at ${(goalL*1.2).toFixed(1)} m</li><li><b>Agility</b> ${Math.round((1-.6*bulk())*100)}%: the bigger you get, the slower you swim, turn and dash compared with your body length, and the easier you are to hit</li><li><b>Strength</b> ×${sq.str.toFixed(2)}: every meal raises it, beating bigger hunters raises it more</li></ul>
+   <ul><li><b>Grow</b> to ${fmtLen(goalL)} (now ${fmtLen(sq.L)})</li><li><b>Collect</b> ${l.need} × ${MAT[l.mat].n}${l.mat==='amber'?' (drifting, or dropped by beaten whales)':''}</li><li><b>Builds</b> ${l.part}</li><li><b>Dash power</b>: the bigger you grow, the harder, longer and further you dash and the harder dash strikes hit, up to this level's limit at ${fmtLen(goalL*1.2)}</li><li><b>Agility</b> ${Math.round((1-.75*bulk())*100)}%: the bigger you get, the slower you cruise and turn compared with everything else, and the easier you are to hit. Your jet is how a giant moves</li><li><b>Strength</b> ×${sq.str.toFixed(2)}: every meal raises it, beating bigger hunters raises it more</li></ul>
    <p>${level===0?'Swim close to anything smaller than you and your '+(SPC().body==='octopus'?'arms':'tentacles')+' shoot out, grab it and reel it in. Eating takes time: your arms are busy, you swim slower, and a hit makes you drop your meal. Red-ringed hunters are bigger than you and must be battled: double tap into one to grab on, tap fast to squeeze and double tap to bite. Dashing and growing big make noise that draws hunters.':'Sperm whales hunt more often from here on. The more noise you make, the more hunters come for you. Follow the glowing arrow to the next material.'}</p>`+abilityCard(),
    [{t:'Swim',f:()=>{hideCard();beginPlay()}}]);
 }
@@ -61,11 +61,12 @@ function beginPlay(){
 /* ---------- spawning ---------- */
 function spawnCreature(near){
   const L=sq.L;
-  const c=Object.entries(SP).filter(([k,s])=>s.lv.includes(level)&&s.max>=L*.08&&s.min<=L*1.6);
-  if(!c.length)return;
+  let c=Object.entries(SP).filter(([k,s])=>s.lv.includes(level)&&s.max>=L*.08&&s.min<=L*1.6),giant=false;
+  // Once you outgrow the real ocean, the biggest local prey turn up absurdly oversized too, so there is always food.
+  if(c.length<3){c=Object.entries(SP).filter(([k,s])=>s.lv.includes(level)&&!s.hostile).sort((a,b)=>b[1].max-a[1].max).slice(0,3);giant=true;if(!c.length)return}
   const [k,s]=c[Math.random()*c.length|0];
-  const lo=Math.max(s.min,L*.08),hi=Math.min(s.max,L*1.8);if(lo>hi)return;
-  let len=(Math.random()<.8&&lo<L*.7)?rnd(Math.max(lo,Math.min(L*.3,hi*.5)),Math.min(hi,L*.7)):rnd(lo,hi);
+  const lo=Math.max(s.min,L*.08),hi=Math.min(s.max,L*1.8);if(lo>hi&&!giant)return;
+  let len=giant&&lo>=hi*.9?L*rnd(.1,.45):(Math.random()<.8&&lo<L*.7)?rnd(Math.max(lo,Math.min(L*.3,hi*.5)),Math.min(hi,L*.7)):rnd(lo,hi);
   if(s.hostile&&len>L*.85){if(lo>L*.75)return;len=rnd(lo,L*.75)}
   const a=rnd(0,TAU),d=near?rnd(viewR*.45,viewR*1.3):rnd(viewR*.85,viewR*1.4);
   const x=sq.x+Math.cos(a)*d,y=sq.y+Math.sin(a)*d,n=s.school?ri(s.school[0],s.school[1]):1,dir=rnd(0,TAU);
@@ -114,7 +115,7 @@ function dash(a){
   if(sq.dashCd>0||denT>0)return;
   const cost=(18+8*dashPow())*(frenzyT>0?.5:1)*(has('burst')?.6:1);
   if(sq.en<cost){if(T-lastEnLow>1.5){toast('Jet is recharging');lastEnLow=T}return}
-  sq.en-=cost;sq.dash=(.4+.4*dashPow())*(1-.3*sq.inj);sq.dashCd=has('burst')?.15:.3;sq.ta=a;sq.a+=clamp(angDiff(sq.a,a),-1.2*(1-.6*bulk()),1.2*(1-.6*bulk()));sq.hitWhale=false;
+  sq.en-=cost;sq.dash=(.4+.6*dashPow())*(1-.3*sq.inj);sq.dashCd=has('burst')?.15:.3;sq.ta=a;sq.a+=clamp(angDiff(sq.a,a),-1.2*(1-.6*bulk()),1.2*(1-.6*bulk()));sq.hitWhale=false;
   sfx.dash();
   for(let i=0;i<10;i++)parts.push({x:sq.x-Math.cos(sq.a)*sq.L*.05,y:sq.y-Math.sin(sq.a)*sq.L*.05,vx:-Math.cos(sq.a)*sq.L*rnd(.5,2)+rnd(-.3,.3)*sq.L,vy:-Math.sin(sq.a)*sq.L*rnd(.5,2)+rnd(-.3,.3)*sq.L,life:rnd(.5,1.1),max:1.1,r:sq.L*rnd(.01,.03),k:'bub'});
 }
@@ -153,11 +154,11 @@ function levelDone(){
   if(level===LV.length-1){
     clearSave();state='win';winT=0;setSong(5);
     const nu=unlockNext();
-    setTimeout(()=>{$('msg').classList.add('end');card(`<p class="k">0 miles to go</p><h2>Welcome to California</h2><p>From a 30 cm hatchling in the abyss to a ${sq.L.toFixed(1)} m ${SPC().name.toLowerCase()} in a full land suit, with strength ×${sq.str.toFixed(2)}. The sand is warm, the sun is low, and no sperm whale will ever find you here.</p>${nu?`<p><b>New cephalopod unlocked: ${nu.name}.</b> ${nu.play}</p>`:'<p><b>You have unlocked every cephalopod.</b></p>'}`,
+    setTimeout(()=>{$('msg').classList.add('end');card(`<p class="k">0 miles to go</p><h2>Welcome to California</h2><p>From a 30 cm hatchling in the abyss to a ${fmtLen(sq.L)} ${SPC().name.toLowerCase()} in a full land suit, with strength ×${sq.str.toFixed(2)}. The sand is warm, the sun is low, and no sperm whale will ever find you here.</p>${nu?`<p><b>New cephalopod unlocked: ${nu.name}.</b> ${nu.play}</p>`:'<p><b>You have unlocked every cephalopod.</b></p>'}`,
       [...(nu?[{t:'Play as the '+nu.name,f:()=>{$('msg').classList.remove('end');hideCard();ceph=CEPH.indexOf(nu);newGame()}}]:[]),{t:'Choose cephalopod',alt:!!nu,f:()=>{$('msg').classList.remove('end');hideCard();showSelector()}}])},5200);
     return;
   }
-  const preL=sq.L;sq.L*=1.2;addStr(.15);healInj(1);levelDeaths=0;setTimeout(()=>sfx.spurt(),900);
+  const preL=sq.L;sq.L*=1.5;addStr(.15);healInj(1);levelDeaths=0;setTimeout(()=>sfx.spurt(),900);
   level++;save();
   card(`<p class="k">${l.name} cleared · ${LV[level].miles.toLocaleString()} miles to California</p><h2>${l.part} built</h2><p>${l.partD}</p><p><b>Growth spurt:</b> ${fmtLen(preL)} → ${fmtLen(sq.L)} · Strength ×${sq.str.toFixed(2)} · your torn arms have regrown</p><ul>${suitList()}</ul>`,
     [{t:'Rise to the '+LV[level].name,f:()=>{hideCard();startLevel()}}]);
@@ -173,13 +174,14 @@ function update(dt){
   const L=sq.L,lv=LV[level],cruise=L*1.5;
   const bk=bulk(),sm=speedMul(),S=ST(),agil=(1-.65*bk)*(.55+.45*sm)*S.turn*(has('cuttlebone')?1.2:1),tr=(sq.dash>0?7:3.4)*agil*dt;
   sq.a+=clamp(angDiff(sq.a,sq.ta),-tr,tr);
-  const myCruise=L*1.5*(1-.45*bk)*S.speed;
-  const tv=(sq.dash>0?L*(4.6-1.4*bk)*(1+.25*dashPow())*S.dash*(has('burst')?1.15:1):myCruise)*sm*(sq.hold?.55:1);
-  sq.v=lerp(sq.v,tv,1-Math.exp(-dt*(sq.dash>0?14:3)));
+  // Giants cruise sluggishly (a quarter of a hunter's pace at full bulk) but their jet keeps getting stronger.
+  const myCruise=L*1.5*(1-.75*bk)*S.speed;
+  const tv=(sq.dash>0?L*4.6*dashMul()*S.dash*(has('burst')?1.15:1):myCruise)*sm*(sq.hold?.55:1);
+  sq.v=lerp(sq.v,tv,1-Math.exp(-dt*(sq.dash>0?14:3*(1-.6*bk))));
   if(!grab&&!trap){sq.x+=(Math.cos(sq.a)*sq.v+sq.kx)*dt;sq.y+=(Math.sin(sq.a)*sq.v+sq.ky)*dt}
   sq.kx*=Math.exp(-dt*4);sq.ky*=Math.exp(-dt*4);
   sq.dash-=dt;sq.dashCd-=dt;sq.inv-=dt;sq.hurt-=dt;sq.eat-=dt;sq.lastHit+=dt;
-  sq.en=Math.min(100,sq.en+(16-7*bk)*dt*(has('burst')?1.3:1));
+  sq.en=Math.min(100,sq.en+(16-3*bk)*dt*(has('burst')?1.3:1));
   if(sq.lastHit>4&&heat<60)sq.hp=Math.min(100,sq.hp+3*dt);
   if(sq.hp<30){hbT-=dt;if(hbT<=0){hbT=.95;sfx.heart()}}
   // arms
@@ -396,13 +398,16 @@ function predDefeated(c){
 // Bulk: 0 for a 30 cm hatchling, 1 at about 21 m. Bigger means clumsier and easier to hit.
 function bulk(){return clamp(Math.log(sq.L/.3)/Math.log(70),0,1)}
 // Jet power: bigger squid dash harder, longer and further, up to a limit set by each level (reached at 1.2x its size goal).
-function dashCap(){return clamp(Math.log(goalL*1.2/.3)/Math.log(70),0,1)}
-function dashPow(){return Math.min(bulk(),dashCap())}
+// Jet scale runs on to about 600 m, so the jet keeps strengthening long after bulk has maxed out.
+const jetK=L=>clamp(Math.log(L/.3)/Math.log(2000),0,1);
+function dashCap(){return jetK(goalL*1.2)}
+function dashPow(){return Math.min(jetK(sq.L),dashCap())}
+function dashMul(){return 1+1.4*dashPow()}
 function addStr(x){sq.str=Math.min(8,sq.str+x/sq.str**1.5)}
-// No hard size cap: you always keep growing, but past a soft ceiling (a multiple of this level's goal) each gain shrinks.
 // Battles have a much higher ceiling than ordinary meals, so beating big hunters is how you get huge.
-function grow(a2,battle){const t=LV[level].target,M=t*(battle?1.7:1.4),k=1/(1+(sq.L/M)**8);sq.L=Math.sqrt(sq.L*sq.L+a2*k)}
+// Absurd growth: gains are doubled and only taper far beyond this level's goal.
+function grow(a2,battle){const M=LV[level].target*(battle?22:15),k=1/(1+(sq.L/M)**3);sq.L=Math.sqrt(sq.L*sq.L+a2*1.5*k)}
 function hideHud(){for(const id of['hud','aud','abil'])$(id).style.display='none'}
 function abilityCard(){const got=abilList().filter(a=>a.lv<=level);if(!got.length)return '';const nw=got.find(a=>a.lv===level),old=got.filter(a=>a!==nw);return`<p class="k">Abilities</p><ul>${nw?`<li class="new"><b>New: ${nw.name}</b>${nw.passive?' (always on)':''}. ${nw.desc}</li>`:''}${old.length?`<li><b>Also yours</b> ${old.map(a=>a.name).join(', ')}</li>`:''}</ul>`}
-function fmtLen(m){return m<1?(m*100).toFixed(1)+' cm':m.toFixed(2)+' m'}
+function fmtLen(m){return m<1?(m*100).toFixed(1)+' cm':m<1000?m.toFixed(m<100?2:0)+' m':(m/1000).toFixed(2)+' km'}
 

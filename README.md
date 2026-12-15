@@ -63,7 +63,8 @@ This writes `dist/colossal-squid.html`, one self-contained file with all the CSS
 ## How it plays
 
 - **Hunt like a real colossal squid.** You're a slow ambush predator. Get close to anything smaller than you and your tentacles shoot out, grab it and reel it in. Eating takes time: your arms are busy, you swim at half speed, and a hard hit makes you drop your meal.
-- **Grow.** There's no size cap and growth is fast: every meal makes you bigger and adds a little **Strength** (up to ×8). Strength raises the damage you deal and lowers the damage you take. Past each level's goal, meals add less and less, but battles keep paying off. The camera pulls back more slowly than you grow, and each cleared level gives a 20% growth spurt.
+- **Grow.** Growth is absurd and uncapped: every meal makes you visibly bigger and adds a little **Strength** (up to ×8), and big kills can add a third to your length at once. Gains only taper far beyond each level's goal, so a run can end with a squid hundreds of metres long. Each cleared level gives a 50% growth spurt.
+- **Giants are slow, jets are strong.** As you grow, your cruising speed and turning fall to about a quarter of a hunter's pace, but your jet keeps getting stronger, longer and further (up to ×2.4). Use the jet to catch prey and escape.
 - **Size makes you slow.** Compared with your body length, a big squid swims, turns and dashes more slowly than a small one, while hunters keep their pace. Your dash still lasts longer and hits harder as you grow, up to each level's limit.
 - **Giant eyes.** The colossal squid has the largest eyes of any animal. You see further into the dark, spot whales by the glow they stir up, and get distance warnings on whales and hunters.
 - **Beat big hunters to grow fast.** Beating a hunter or whale grows you and adds strength in proportion to its size.

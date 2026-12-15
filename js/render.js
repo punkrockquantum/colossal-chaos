@@ -365,7 +365,7 @@ function updateHUD(){
     $('miles').innerHTML=`<b>${l.miles.toLocaleString()} mi</b>to California`;
     $('hpb').style.width=clamp(sq.hp,0,100)+'%';$('enb').style.width=sq.en+'%';$('nzb').style.width=heat+'%';$('nz').classList.toggle('hot',heat>70);
     const gs=$('gSize');gs.textContent=`Size ${fmtLen(sq.L)} / ${goalL} m`;gs.className='goal'+(sq.L>=goalL?' ok':'');
-    const gm=$('gMat');gm.textContent=`${MAT[l.mat].pl} ${Math.min(matsHave,l.need)} / ${l.need}`;gm.className='goal'+(matsHave>=l.need?' ok':'');$('gJet').textContent=`Dash ×${(1+dashPow()).toFixed(2)}${dashPow()>=dashCap()-.001?' · max':''}`;$('gAg').textContent=`Agility ${Math.round((1-.6*bulk())*(.55+.45*speedMul())*100)}%`;const gw=$('gInj');gw.textContent=sq.inj>.03?`Wounds ${Math.round(sq.inj*100)}% · −${Math.round(sq.inj*40)}% power`:'Unhurt';gw.className='goal'+(sq.inj>.4?' bad':sq.inj<=.03?' ok':'');$('gStr').textContent=`Strength ×${sq.str.toFixed(2)}`;
+    const gm=$('gMat');gm.textContent=`${MAT[l.mat].pl} ${Math.min(matsHave,l.need)} / ${l.need}`;gm.className='goal'+(matsHave>=l.need?' ok':'');$('gJet').textContent=`Jet ×${dashMul().toFixed(2)}${dashPow()>=dashCap()-.001?' · max':''}`;$('gAg').textContent=`Agility ${Math.round((1-.75*bulk())*(.55+.45*speedMul())*100)}%`;const gw=$('gInj');gw.textContent=sq.inj>.03?`Wounds ${Math.round(sq.inj*100)}% · −${Math.round(sq.inj*40)}% power`:'Unhurt';gw.className='goal'+(sq.inj>.4?' bad':sq.inj<=.03?' ok':'');$('gStr').textContent=`Strength ×${sq.str.toFixed(2)}`;
   }
   abilHUD();
   let eng=null,ed=1e9;
