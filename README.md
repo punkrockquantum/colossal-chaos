@@ -22,15 +22,16 @@ After that, every push to `main` redeploys.
 
 | Input | Action |
 | --- | --- |
-| Drag anywhere | Look and steer yourself. You swim where you look, mantle first like a real squid. Let go and you level out |
+| Drag anywhere | Look and steer yourself. The Y axis is inverted by default (drag up to dive, like a flight stick); switch it in the pause menu. You swim where you look, mantle first like a real squid. Let go and you level out |
 | Tap | Tap a fish, a material or open water: your squid turns and swims there by itself. Anything edible in reach is eaten automatically |
 | **Body / Eyes** | Chase camera behind your squid (default), or see through its own eyes |
-| **Attack** | Appears only when there's a threat: a hunter closing in, or something too big to eat right in front of you. Charges and wrestles it. Food, materials and drinks need no button |
+| **Grab** | Snatch whatever is in front of you; it glows when something is in reach. Food and materials in reach are also grabbed automatically |
+| **Attack** | Appears only when there's a threat: a hunter closing in, or something too big to eat right in front of you. Charges and wrestles it |
 | Tap fast (wrestling or hooked) | Thrash to win the fight or tear free |
 | **Jet** | Burst of speed to escape or catch up. Loud. On land: lunge, which knocks fishermen flat |
 | **Sneak / Swim / Sprint** | Slower is quieter, and noise draws hunters |
 | **Ink** | Blind the hunters on your trail; then go quiet to lose them |
-| Keyboard | WASD or arrows steer, V view, Space attack, Shift jet, E ink, 1-3 speed, mouse drag to look, Esc pause |
+| Keyboard | WASD or arrows steer, V view, Space grab, F attack, Shift jet, E ink, 1-3 speed, mouse drag to look, Esc pause |
 
 When you aren't steering, your view drifts gently toward nearby food and materials. The first dive shows a few tips. Collected materials are carried up to your eyes and shown before they're stowed. Resolution adjusts itself to keep the frame rate smooth.
 

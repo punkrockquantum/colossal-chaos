@@ -14,7 +14,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 /* ---------- save ---------- */
 const SKEY = 'colossal-chaos-3d';
-const save = { bright: 1, reached: 0, won: 0, ceph: 0, quality: matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency || 8) <= 4 ? 1 : 2 };
+const save = { invY: 1, bright: 1, reached: 0, won: 0, ceph: 0, quality: matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency || 8) <= 4 ? 1 : 2 };
 try { Object.assign(save, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) {}
 const persist = () => { try { localStorage.setItem(SKEY, JSON.stringify(save)); } catch (e) {} };
 const cephOpen = i => i === 0 || (i < 5 ? save.reached >= i : save.won > 0);
@@ -202,7 +202,12 @@ $('qBtn').onclick = () => { save.quality = save.quality > 1 ? 1 : 2; persist(); 
 $('music').onclick = () => { initAudio(); $('music').textContent = toggleMusic() ? 'Music on' : 'Music off'; };
 $('sound').onclick = () => { initAudio(); $('sound').textContent = toggleSound() ? 'Sound on' : 'Sound off'; };
 $('music').textContent = audio.music ? 'Music on' : 'Music off'; $('sound').textContent = audio.on ? 'Sound on' : 'Sound off';
-$('pauseBtn').onclick = () => { if (G.state !== 'play') return; G.state = 'pause'; showCard('<h2>Paused</h2>', [['Resume', () => { hideCard(); G.state = 'play'; }], ['Restart level', () => { hideCard(); startLevel(G.lvI, false); }], ['Menu', () => { hideCard(); menu(); }]]); };
+const invLabel = () => 'Invert Y axis: ' + (save.invY ? 'On' : 'Off');
+$('pauseBtn').onclick = () => { if (G.state !== 'play') return; G.state = 'pause'; showCard('<h2>Paused</h2><div class="opts settings"><button id="invBtn" type="button">' + invLabel() + '</button><button id="bBtn2" type="button">' + $('bBtn').textContent + '</button></div>', [['Resume', () => { hideCard(); G.state = 'play'; }], ['Restart level', () => { hideCard(); startLevel(G.lvI, false); }], ['Menu', () => { hideCard(); menu(); }]]); };
+document.addEventListener('click', e => {
+  if (e.target.id === 'invBtn') { save.invY = save.invY ? 0 : 1; persist(); e.target.textContent = invLabel(); sfxs.click && sfxs.click(); }
+  if (e.target.id === 'bBtn2') { $('bBtn').onclick(); e.target.textContent = $('bBtn').textContent; }
+});
 
 /* ---------- actions ---------- */
 function jet() {
@@ -507,18 +512,19 @@ canvas.addEventListener('pointerdown', e => {
 canvas.addEventListener('pointermove', e => {
   const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
   if (Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 9) p.moved = true;
-  if (p.moved && (G.state === 'play' || G.state === 'menu')) { const k = 0.005 * (camera.fov / 72); G.tyaw -= dx * k; G.tpitch -= dy * k; lastInput = performance.now(); }
+  if (p.moved && (G.state === 'play' || G.state === 'menu')) { const k = 0.005 * (camera.fov / 72); G.tyaw -= dx * k; G.tpitch += (save.invY && G.state === 'play' ? 1 : -1) * dy * k; lastInput = performance.now(); }
 });
 const up = e => {
   const p = pts.get(e.pointerId); pts.delete(e.pointerId); if (!p || p.moved || performance.now() - p.t > 350) return;
   tapGo(e.clientX, e.clientY);
 };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-for (const [id, fn] of [['viewBtn', toggleView], ['grabBtn', attack], ['jetBtn', jet], ['inkBtn', ink], ['spdBtn', () => setSpeed((G.spd + 1) % 3)]]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); initAudio(); fn(); });
+for (const [id, fn] of [['viewBtn', toggleView], ['grabBtn', grab], ['atkBtn', attack], ['jetBtn', jet], ['inkBtn', ink], ['spdBtn', () => setSpeed((G.spd + 1) % 3)]]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); initAudio(); fn(); });
 const keys = {};
 addEventListener('keydown', e => {
   if (keys[e.code]) return; keys[e.code] = true;
-  if (e.code === 'Space') { e.preventDefault(); attack(); }
+  if (e.code === 'Space') { e.preventDefault(); grab(); }
+  if (e.code === 'KeyF') attack();
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') jet();
   if (e.code === 'KeyE' || e.code === 'KeyQ') ink();
   if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') setSpeed(+e.code.slice(-1) - 1);
@@ -533,7 +539,7 @@ function keyLook(dt) {
   if (keys.ArrowUp || keys.KeyW) sy -= 1; if (keys.ArrowDown || keys.KeyS) sy += 1;
   const busy = sx || sy || pts.size; if (busy) lastInput = performance.now();
   const rate = (isLand() ? 1.9 : 1.7 / (1 + G.L * 0.05)) * st().turn;
-  G.tyaw -= sx * Math.abs(sx) ** 0.5 * rate * dt; G.tpitch -= sy * Math.abs(sy) ** 0.5 * rate * 0.8 * dt;
+  G.tyaw -= sx * Math.abs(sx) ** 0.5 * rate * dt; G.tpitch -= (save.invY ? -1 : 1) * sy * Math.abs(sy) ** 0.5 * rate * 0.8 * dt;
   if (busy) G.goal = null;
   // auto-eat: anything edible in reach gets caught without pressing Grab
   G.autoT = (G.autoT || 0) - dt;
@@ -604,7 +610,8 @@ function hud(dt) {
   $('tgt').innerHTML = label; $('tgt').style.display = label ? 'block' : 'none'; $('reticle').className = cls;
   // Attack only appears when there is something to fight
   const foe = g ? null : threat(); G.foe = foe;
-  $('grabBtn').style.display = g || foe ? 'block' : 'none'; $('grabBtn').className = 'foe'; $('grabBtn').textContent = g ? 'Thrash' : 'Attack';
+  $('atkBtn').style.display = g || foe ? 'block' : 'none'; $('atkBtn').textContent = g ? 'Thrash' : 'Attack';
+  $('grabBtn').className = g ? 'foe' : cls === 'on' ? 'ready' : ''; $('grabBtn').textContent = g ? 'Thrash' : 'Grab';
   // markers: nearest materials (or the bar) and hunters you cannot see
   let mi = 0;
   if (land_) place(marker(mi++), V(0, groundAt(0, BAR_Z) + 2.5, BAR_Z), `Bar ${Math.round(player.pos.z - BAR_Z)} m`);

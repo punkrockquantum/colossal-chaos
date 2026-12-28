@@ -42,6 +42,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #ctrl button:active{background:#ffffff33}
 #ctrl #grabBtn{right:calc(var(--sar) + 16px);bottom:calc(var(--sab) + 18px);width:86px;height:86px;font-size:20px;background:#9fe7e42a;border-color:#9fe7e4aa}
 #ctrl #grabBtn.ready{background:#9fe7e466;box-shadow:0 0 16px #9fe7e4}
+#ctrl #atkBtn{right:calc(var(--sar) + 112px);bottom:calc(var(--sab) + 148px);width:66px;height:66px;font-size:15px;background:#ff6a4d55;border-color:#ff6a4d;box-shadow:0 0 16px #ff6a4d}
 #ctrl #grabBtn.foe{background:#ff6a4d55;border-color:#ff6a4d;box-shadow:0 0 16px #ff6a4d}
 #jetBtn{right:calc(var(--sar) + 112px);bottom:calc(var(--sab) + 18px)}
 #inkBtn{right:calc(var(--sar) + 30px);bottom:calc(var(--sab) + 118px)}
@@ -81,3 +82,4 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #popup.on{animation:pop 2.4s ease-out forwards}
 @keyframes pop{0%{opacity:0;transform:translate(-50%,10px) scale(.9)}12%{opacity:1;transform:translate(-50%,0) scale(1.05)}75%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-14px) scale(1)}}
 @media(prefers-reduced-motion:reduce){#popup.on{animation:none;opacity:1}}
+.settings{margin:10px 0 4px;justify-content:center}
