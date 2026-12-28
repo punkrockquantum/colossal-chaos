@@ -132,7 +132,7 @@ function startLevel(i, keepL) {
   player.strike = player.hold = player.grip = null; setSpeed(G.spd ?? 1);
   buildLevel(i);
   G.whaleT = LV[i].whale ? rnd(LV[i].whale[1], LV[i].whale[2]) * 1.6 : 1e9;
-  if (!isLand()) for (let k = 0; k < 14; k++) spawnPrey(rnd(2 + G.L * 2, G.lv.vis * 0.6));
+  if (!isLand()) for (let k = 0; k < 24; k++) spawnPrey(rnd(1.5 + G.L * 2, G.lv.vis * 0.45));
   setSong(i, isLand());
   save.reached = Math.max(save.reached, i); persist();
   const lv = G.lv;
@@ -226,6 +226,28 @@ function thrash() {
   if (g.a && !isLand()) fx.burst(g.a.pos, 2, G.lv.floor != null && world.depthM > 30 ? 0x0a2a14 : 0x5a0808, G.L * 0.2, G.L * 0.08, 2);
 }
 function screenRay(x, y) { return V().set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1, 0.5).unproject(camera).sub(camera.position).normalize(); }
+// Tap to go: tap a creature, a material or open water and the squid turns and swims there itself.
+// If it's already within reach, the tap strikes it.
+function tapGo(x, y) {
+  if (G.state !== 'play') return;
+  if (G.grip || G.hook) return thrash();
+  const dir = screenRay(x, y), o = camera.position; let tgt = null;
+  if (!isLand()) {
+    for (const it of world.items) if (!it.taken && !it.carry) { const v = V().subVectors(it.pos, o), d = v.length(); if (v.dot(dir) / d > 0.97) { tgt = { item: it }; break; } }
+    if (!tgt) { const a = fauna.pick(o, dir, G.lv.vis * 2); if (a) tgt = { a }; }
+  } else { const f = land.pickFood(o, dir, 40); if (f) tgt = { food: f }; }
+  const obj = tgt && (tgt.a || tgt.item || tgt.food), pos = obj ? obj.pos : V().copy(o).addScaledVector(dir, isLand() ? 12 : G.lv.vis * 0.4);
+  if (obj && pos.distanceTo(player.pos) < reach() + (tgt.a ? tgt.a.len * 0.5 : 0.3)) { G.goal = null; return tapAt(x, y); }
+  G.goal = { ...tgt, pt: pos.clone() }; if (G.thr < 0.4) setSpeed(1);
+  if (obj) toast(tgt.a ? `Chasing the ${tgt.a.sp.n}` : tgt.item ? `Heading for the ${MAT[G.lv.mat].n.toLowerCase()}` : 'Going for it', 1.2);
+}
+function goalPos() {
+  const g = G.goal; if (!g) return null;
+  if (g.a) { if (g.a.held || !fauna.agents.includes(g.a)) return (G.goal = null); return g.a.pos; }
+  if (g.item) { if (g.item.taken || g.item.carry) return (G.goal = null); return g.item.pos; }
+  if (g.food) { if (g.food.held || !land.food.includes(g.food)) return (G.goal = null); return g.food.pos; }
+  if (g.pt.distanceTo(player.pos) < Math.max(G.L, 1)) return (G.goal = null); return g.pt;
+}
 function tapAt(x, y) {
   if (G.state !== 'play') return;
   if (G.grip || G.hook) return thrash();
@@ -324,9 +346,9 @@ function upkeep(dt) {
   const lv = G.lv;
   G.spawnT -= dt;
   if (G.spawnT <= 0) {
-    G.spawnT = 0.35; const prey = fauna.agents.filter(a => !a.pred && !a.boat), food = prey.filter(edible).length;
+    G.spawnT = 0.2; const prey = fauna.agents.filter(a => !a.pred && !a.boat), food = prey.filter(edible).length;
     const near = prey.filter(a => edible(a) && a.pos.distanceTo(player.pos) < lv.vis * 0.6).length;
-    if (prey.length < 90 || food < 30 || near < 14) spawnPrey(near < 14 ? rnd(G.L * 3 + 2, lv.vis * 0.5) : undefined);
+    if (prey.length < 130 || food < 50 || near < 28) spawnPrey(near < 28 ? rnd(G.L * 2 + 1.5, lv.vis * 0.4) : undefined);
   }
   G.danger = clamp((G.lvT - CURVE.grace[G.lvI] - 20) / CURVE.ramp[G.lvI], 0, 1.5);
   G.predT -= dt * (0.5 + 2.4 * G.heat) * (1 + 1.2 * G.danger) * diffK();
@@ -339,9 +361,9 @@ function upkeep(dt) {
 
 /* ---------- per-frame game update ---------- */
 function update(dt) {
-  G.lvT += dt; G.t += dt;
+  G.lvT += dt; G.t += dt; if (G.lvT < 0.1) G.goal = null;
   if (G.lvI === 0 && !save.tut) { // first dive: a few tips, once
-    const TUT = [[1, 'Drag to look around. You swim where you look.'], [8, 'When the ring turns green, press GRAB to eat.'], [16, 'Gold markers lead to the pearls. Red markers are hunters.'], [24, 'Sneak to stay quiet. Jet and Ink get you out of trouble.']];
+    const TUT = [[1, 'Tap a fish to chase it. You eat it automatically once it is in reach.'], [8, 'Drag to look around and steer. Follow the green Food marker.'], [16, 'Gold markers lead to the pearls. Red markers are hunters.'], [24, 'Sneak to stay quiet. Jet and Ink get you out of trouble.']];
     G.tutT += dt; if (G.tut < TUT.length && G.tutT > TUT[G.tut][0]) { toast(TUT[G.tut][1], 5); G.tut++; if (G.tut === TUT.length) { save.tut = 1; persist(); } }
   }
   const s = st(), lv = G.lv, land_ = isLand();
@@ -421,7 +443,7 @@ function update(dt) {
 }
 function updateSea(dt, fwd) {
   const s = st(), lv = G.lv, L = G.L;
-  player.L = L; player.cruise = L * (0.3 + 0.95 * G.thr) * s.speed;
+  player.L = L; player.cruise = (L * (0.5 + 2.2 * G.thr) + 0.25) * s.speed * (G.goal ? 1.35 : 1);
   let v = G.grip || G.hook ? 0 : player.cruise; if (G.jetT > 0 && !G.grip) v = L * 4.2 * s.dash;
   player.mode = G.jetT > 0 ? 'jet' : 'swim';
   player.vel.lerp(V().copy(fwd).multiplyScalar(v), 1 - Math.exp(-(G.jetT > 0 ? 5 : 2) * dt));
@@ -472,7 +494,7 @@ canvas.addEventListener('pointermove', e => {
 });
 const up = e => {
   const p = pts.get(e.pointerId); pts.delete(e.pointerId); if (!p || p.moved || performance.now() - p.t > 350) return;
-  tapAt(e.clientX, e.clientY);
+  tapGo(e.clientX, e.clientY);
 };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 for (const [id, fn] of [['viewBtn', toggleView], ['grabBtn', grab], ['jetBtn', jet], ['inkBtn', ink], ['spdBtn', () => setSpeed((G.spd + 1) % 3)]]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); initAudio(); fn(); });
@@ -495,6 +517,23 @@ function keyLook(dt) {
   const busy = sx || sy || pts.size; if (busy) lastInput = performance.now();
   const rate = (isLand() ? 1.9 : 1.7 / (1 + G.L * 0.05)) * st().turn;
   G.tyaw -= sx * Math.abs(sx) ** 0.5 * rate * dt; G.tpitch -= sy * Math.abs(sy) ** 0.5 * rate * 0.8 * dt;
+  if (busy) G.goal = null;
+  // auto-eat: anything edible in reach gets caught without pressing Grab
+  G.autoT = (G.autoT || 0) - dt;
+  if (G.state === 'play' && G.autoT <= 0 && !G.hold && !G.strike && !G.sip && !G.grip && !G.hook) {
+    const t = bestTarget(1); if (t && t.inR && (t.item || t.food || (t.a && edible(t.a) && t.a.state !== 'bait'))) { grab(); G.autoT = 0.4; }
+    else if (!isLand()) { // anything edible close by, in front or to the side
+      let best = null, bd = 1e9; const f = player.fwd;
+      for (const a of fauna.agents) { if (a.held || a.state === 'bait' || !edible(a)) continue; const v = V().subVectors(a.pos, player.pos), d = v.length(); if (d < reach() * 0.9 + a.len * 0.5 && v.dot(f) > -0.2 * d && d < bd) { bd = d; best = a; } }
+      if (best) { G.strike = { pt: best.pos.clone(), e: 0, a: best }; sfxs.strike(); G.autoT = 0.4; }
+    }
+  }
+  const gp = G.state === 'play' && !G.grip && !G.hook && goalPos();
+  if (gp) {
+    const d = V().subVectors(gp, player.pos).normalize(), ty = Math.atan2(-d.x, -d.z), tp = isLand() ? -0.32 : Math.asin(clamp(d.y, -1, 1));
+    let dy = ty - G.tyaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); G.tyaw += clamp(dy, -2, 2) * Math.min(1, dt * 3); G.tpitch += (tp - G.tpitch) * Math.min(1, dt * 3);
+    return;
+  }
   const idle = (performance.now() - lastInput) / 1000;
   if (G.state === 'play' && !G.grip && !G.hook && idle > 0.4) {
     const t = bestTarget(3); // aim assist: drift toward food or the material you need

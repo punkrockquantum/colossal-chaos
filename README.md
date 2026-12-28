@@ -22,8 +22,8 @@ After that, every push to `main` redeploys.
 
 | Input | Action |
 | --- | --- |
-| Drag anywhere | Look and steer. You swim where you look, mantle first like a real squid. Let go and you level out |
-| Tap | Strike exactly what you tapped |
+| Drag anywhere | Look and steer yourself. You swim where you look, mantle first like a real squid. Let go and you level out |
+| Tap | Tap a fish, a material or open water: your squid turns and swims there by itself. Anything edible in reach is eaten automatically |
 | **Body / Eyes** | Chase camera behind your squid (default), or see through its own eyes |
 | **Grab** | Shoot your tentacles at what's in front of you (aim assist). It glows green when what's in front of you is food or a material in reach, and red for a fight. Smaller prey is eaten; anything big, and any hunter, starts a wrestle |
 | Tap fast (wrestling or hooked) | Thrash to win the fight or tear free |

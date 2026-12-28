@@ -21,7 +21,7 @@ export class Fauna {
   mesh(id) {
     let m = this.meshes[id];
     if (!m) {
-      const sp = kit(id), cap = sp.school ? sp.school[1] * 4 : 14, g = sp._geo;
+      const sp = kit(id), cap = sp.school ? sp.school[1] * 7 : 24, g = sp._geo;
       g.setAttribute('aPhase', new THREE.InstancedBufferAttribute(new Float32Array(cap), 1));
       g.setAttribute('aSpeed', new THREE.InstancedBufferAttribute(new Float32Array(cap).fill(1), 1));
       m = new THREE.InstancedMesh(g, sp._mat, cap); m.count = 0; m.frustumCulled = false; m.castShadow = !sp.jelly; m.receiveShadow = false;
