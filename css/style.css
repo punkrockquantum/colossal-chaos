@@ -83,3 +83,25 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 @keyframes pop{0%{opacity:0;transform:translate(-50%,10px) scale(.9)}12%{opacity:1;transform:translate(-50%,0) scale(1.05)}75%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-14px) scale(1)}}
 @media(prefers-reduced-motion:reduce){#popup.on{animation:none;opacity:1}}
 .settings{margin:10px 0 4px;justify-content:center}
+
+#battle{position:fixed;inset:0;pointer-events:none;display:none}
+#battle.on{display:block}
+#battle.on::before{content:'';position:absolute;inset:0;box-shadow:inset 0 0 90px #000;background:linear-gradient(#0009,transparent 18%,transparent 78%,#000a);}
+#battle.warn::before{box-shadow:inset 0 0 120px #ff3a2a88}
+.btBars{position:absolute;left:12px;right:12px;top:calc(var(--sat) + 10px);display:flex;gap:12px;font:700 14px 'Barlow Condensed';letter-spacing:.04em;text-transform:uppercase}
+.btBars>div{flex:1}.btBars>div:last-child{text-align:right}
+.btBars .bar{height:14px;margin-top:3px}.btBars .bar i{background:linear-gradient(90deg,#c0392b,#ff6a4d)}
+.btBars .bar.foe i{background:linear-gradient(90deg,#d8a040,#ffd27a);margin-left:auto}
+#btCall{position:absolute;left:0;right:0;top:24%;text-align:center;font:700 26px 'Barlow Condensed';letter-spacing:.05em;color:#ffd27a;text-shadow:0 2px 8px #000;margin:0;padding:0 16px}
+#btCall.big{animation:call .6s ease-out}
+@keyframes call{0%{transform:scale(1.4);opacity:0}100%{transform:scale(1);opacity:1}}
+.btMoves{position:absolute;left:8px;right:8px;bottom:calc(var(--sab) + 14px);display:grid;grid-template-columns:repeat(4,1fr);gap:8px;pointer-events:auto}
+.btMoves button{height:76px;border-radius:18px;border:1.5px solid #ffffff55;background:#0009;color:#fff;font:600 11px Barlow;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;touch-action:manipulation}
+.btMoves button b{font:700 19px 'Barlow Condensed';letter-spacing:.04em;text-transform:uppercase}
+#bHook{border-color:#ffd27a;background:#ffd27a2a}#bCrush{border-color:#ff6a4d;background:#ff6a4d2a}
+.btMoves button.cd{opacity:.4}
+#battle.warn #bDodge{border-color:#fff;background:#ffffff40;box-shadow:0 0 18px #fff}
+#ctrl.battle button:not(#pauseBtn){display:none!important}
+@media(prefers-reduced-motion:reduce){#btCall.big{animation:none}}
+body.battle #hud,body.battle #marks,body.battle #tgt,body.battle #reticle{display:none!important}
+body.battle #toast{bottom:calc(var(--sab) + 104px)!important;top:auto!important}

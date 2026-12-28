@@ -129,7 +129,7 @@ function startLevel(i, keepL) {
   if (!keepL) G.L = startL(i);
   Object.assign(G, { hp: 100, en: 100, water: 100, mats: 0, lvT: 0, heat: 0, danger: 0, inkT: 0, hurt: 0, shake: 0, jetT: 0, predT: CURVE.grace[i] || 25, tutT: 0, tut: 0, spawnT: 0, grip: null, hold: null, strike: null, hook: null, drunk: 0, sip: null, bigToast: false, matToast: false, boatT: 15 });
   G.whaleT = G.lv.whale ? rnd(G.lv.whale[1], G.lv.whale[2]) * 1.6 : 1e9;
-  player.strike = player.hold = player.grip = null; setSpeed(G.spd ?? 1);
+  player.strike = player.hold = player.grip = player.battle = null; player.bk = 0; player.camYaw = undefined; $('battle').classList.remove('on'); setSpeed(G.spd ?? 1);
   buildLevel(i);
   G.whaleT = LV[i].whale ? rnd(LV[i].whale[1], LV[i].whale[2]) * 1.6 : 1e9;
   if (!isLand()) for (let k = 0; k < 24; k++) spawnPrey(rnd(1.5 + G.L * 2, G.lv.vis * 0.45));
@@ -162,7 +162,7 @@ function win() {
 }
 function die(why) {
   if (G.state !== 'play') return;
-  G.state = 'dead'; sfxs.die(); G.grip = G.hook = G.hold = G.strike = null; player.grip = player.hold = player.strike = null;
+  G.state = 'dead'; sfxs.die(); G.grip = G.hook = G.hold = G.strike = null; player.grip = player.hold = player.strike = player.battle = null; $('battle').classList.remove('on');
   setTimeout(() => showCard(`<p class="k">${G.lv.name}</p><h2>${why}</h2><p>You reached ${fmtL(G.L)}.</p>`, [['Try again', () => { hideCard(); startLevel(G.lvI, false); }], ['Menu', () => { hideCard(); menu(); }]]), 1400);
 }
 const fmtL = L => (L < 1 ? Math.round(L * 100) + ' cm' : L.toFixed(L < 10 ? 1 : 0) + ' m');
@@ -212,7 +212,7 @@ document.addEventListener('click', e => {
 /* ---------- actions ---------- */
 function jet() {
   if (G.state !== 'play') return;
-  if (G.grip || G.hook) return thrash();
+  if (G.grip) return dodge(); if (G.hook) return thrash();
   const cost = 24; if (G.en < cost || G.jetT > 0) return;
   G.en -= cost; G.jetT = isLand() ? 0.5 : 0.6; G.heat = Math.min(1.5, G.heat + 0.35); sfxs.jet();
 }
@@ -223,6 +223,29 @@ function ink() {
   for (const a of fauna.agents) if (a.state === 'hunt') { a.state = 'leave'; a.t = 0; }
   toast('Ink! Now go quiet.');
 }
+function hooks() {
+  const g = G.grip; if (!g) return thrash(); if (g.cdH > 0) return;
+  const a = g.a, k = (a.id === 'whale' ? 0.7 : a.sp.squid ? 1 : 1.2) * (G.ceph.id === 'colossal' ? 1.3 : 1) * clamp(Math.pow(G.L / a.len, 0.25), 0.6, 1.4);
+  hitFoe(7 * st().str * k, 'hooks'); g.cdH = 0.5; sfxs.strike();
+}
+function crush() {
+  const g = G.grip; if (!g) return; if (g.cdC > 0) return;
+  const a = g.a, k = clamp(Math.sqrt(G.L / a.len), 0.3, 1.6) * (a.id === 'whale' ? 0.6 : 1);
+  hitFoe(17 * st().str * k, 'crush'); if (!G.grip) return; g.cdC = 1.6; sfxs.thrash(); G.shake = Math.min(1.6, G.shake + 0.8);
+  if (g.wind > 0 && a.len < G.L * 1.6) { g.wind = 0; g.next = 2; call(`You crush it mid-lunge!`); } else g.next += 0.6;
+  player.grip.r = a.len * 0.1;
+}
+function dodge() {
+  const g = G.grip; if (!g) return; if (G.en < 12) return call('Too tired to dodge'); G.en -= 12; sfxs.jet();
+  if (g.wind > 0) { g.dodged = true; call('Dodged!'); } G.shake = Math.min(1.5, G.shake + 0.3);
+}
+function hitFoe(d, kind) {
+  const g = G.grip, a = g.a; g.fhp -= d;
+  fx.burst(a.pos, kind === 'crush' ? 16 : 8, world.depthM > 30 ? 0x0a2a14 : 0x5a0808, Math.max(a.len * 0.15, G.L * 0.2), G.L * 0.1, 3);
+  if (G.lv.bio > 0) glow.burst(a.pos, 4, 0x103870, a.len * 0.6, a.len * 0.05, 1.2, 0);
+  if (g.fhp <= 0) endGrapple(true);
+}
+function call(t) { $('btCall').textContent = t; $('btCall').className = ''; void $('btCall').offsetWidth; $('btCall').className = 'big'; }
 function thrash() {
   const g = G.grip || G.hook; if (!g) return;
   const foeLen = g.a ? g.a.len : 1.8;
@@ -235,7 +258,7 @@ function screenRay(x, y) { return V().set((x / innerWidth) * 2 - 1, -(y / innerH
 // If it's already within reach, the tap strikes it.
 function tapGo(x, y) {
   if (G.state !== 'play') return;
-  if (G.grip || G.hook) return thrash();
+  if (G.grip) return hooks(); if (G.hook) return thrash();
   const dir = screenRay(x, y), o = camera.position; let tgt = null;
   if (!isLand()) {
     for (const it of world.items) if (!it.taken && !it.carry) { const v = V().subVectors(it.pos, o), d = v.length(); if (v.dot(dir) / d > 0.97) { tgt = { item: it }; break; } }
@@ -255,7 +278,7 @@ function goalPos() {
 }
 function tapAt(x, y) {
   if (G.state !== 'play') return;
-  if (G.grip || G.hook) return thrash();
+  if (G.grip) return hooks(); if (G.hook) return thrash();
   if (G.hold || G.strike || G.sip) return;
   const dir = screenRay(x, y), o = camera.position, R = reach() + o.distanceTo(player.pos);
   if (isLand()) {
@@ -296,13 +319,13 @@ function threat() {
   return best;
 }
 function attack() {
-  if (G.state !== 'play') return; if (G.grip || G.hook) return thrash(); if (G.hold || G.strike || G.sip) return;
+  if (G.state !== 'play') return; if (G.grip) return hooks(); if (G.hook) return thrash(); if (G.hold || G.strike || G.sip) return;
   const a = G.foe || threat(); if (!a) return;
   if (a.pos.distanceTo(player.pos) < reach() + a.len * 0.5) { G.goal = null; G.strike = { pt: a.pos.clone(), e: 0, a }; sfxs.strike(); }
   else { G.goal = { a, pt: a.pos.clone() }; setSpeed(2); toast(`Charging the ${a.sp.n}`, 1.2); }
 }
 function grab() {
-  if (G.state !== 'play') return; if (G.grip || G.hook) return thrash(); if (G.hold || G.strike || G.sip) return;
+  if (G.state !== 'play') return; if (G.grip) return hooks(); if (G.hook) return thrash(); if (G.hold || G.strike || G.sip) return;
   const t = bestTarget(1);
   if (!t || !t.inR) { const far = bestTarget(3.5); toast(far ? 'Get closer' : 'Nothing in reach', 0.9); G.strike = { pt: V().copy(player.pos).addScaledVector(player.fwd, reach()), e: 0 }; sfxs.strike(); return; }
   if (t.glass) { G.sip = { g: t.glass, t: 0 }; sfxs.slurp(); return; }
@@ -327,17 +350,25 @@ function bitten(a, k) {
 }
 function startGrapple(a, mine) {
   if (G.grip || G.hook || G.state !== 'play') return;
-  G.grip = { a, p: mine ? 55 : 40, t: 0 }; a.held = true; G.hold = null; player.hold = null;
-  player.grip = { pt: a.pos, r: a.len * 0.18 }; G.heat = Math.min(1.5, G.heat + 0.4); sfxs.roar();
-  $('stTitle').textContent = `GRAPPLING A ${a.sp.n.toUpperCase()}`;
+  // Battle mode: the camera cuts to the two of you, and it's hooks and crushing against teeth.
+  const ratio = a.len / G.L, fmax = clamp(55 * Math.sqrt(ratio), 30, 260);
+  G.grip = { a, p: 50, t: 0, fhp: fmax, fmax, next: mine ? 2.2 : 1.2, wind: 0, cdH: 0, cdC: 0, mine };
+  a.held = true; G.hold = null; G.goal = null; G.strike = null; player.strike = null; player.hold = null;
+  player.grip = { pt: a.pos, r: a.len * 0.18 }; G.heat = Math.min(1.5, G.heat + 0.4); sfxs.roar(); G.shake = 1.4;
+  $('btName').textContent = a.sp.n.charAt(0).toUpperCase() + a.sp.n.slice(1);
+  $('btCall').textContent = mine ? `You seize the ${a.sp.n}!` : `The ${a.sp.n} attacks!`; $('btCall').className = 'big';
+  $('battle').classList.add('on');
+  const FACT = { whale: 'Sperm whales hunt colossal squid. Many carry round scars from squid suckers and hooks.', sleeper: 'Sleeper sharks eat colossal squid: their beaks turn up in the sharks\' stomachs.', giantsquid: 'Squid against squid: whoever grips first usually wins.' };
+  if (FACT[a.id] && !G['fact' + a.id]) { G['fact' + a.id] = 1; toast(FACT[a.id], 4.5); }
   if (a.id === 'whale') sfxs.click();
 }
-function endGrapple(won) {
-  const g = G.grip, a = g.a; G.grip = null; player.grip = null; a.held = false;
+function endGrapple(won, escaped) {
+  const g = G.grip, a = g.a; G.grip = null; player.grip = null; a.held = false; $('battle').classList.remove('on', 'warn'); player.battle = null;
+  if (escaped) { a.state = 'leave'; a.t = 0; return; }
   if (won) {
-    if (a.len <= G.L * 2.6) { G.hold = { a, t: 0, dur: 1.5 + a.len / G.L, big: true }; a.held = true; player.hold = { pt: a.pos, r: a.len * 0.2 }; toast(`You overpower the ${a.sp.n}!`); }
-    else { a.state = 'flee'; a.t = 0; toast(`The ${a.sp.n} tears free and flees, wounded.`); }
-  } else { a.state = 'circle'; a.t = 0; bitten(a, 1.3); }
+    if (a.len <= G.L * 2.6) { G.hold = { a, t: 0, dur: 1.5 + a.len / G.L, big: true }; a.held = true; player.hold = { pt: a.pos, r: a.len * 0.2 }; toast(`You crush the ${a.sp.n}. Feast!`); }
+    else { a.state = 'flee'; a.t = 0; a.patience = 0; G.hp = Math.min(100, G.hp + 15); grow(Math.min(a.len, G.L) * 0.6); toast(`The ${a.sp.n} flees, scarred by your hooks!`, 3); }
+  } else { a.state = 'circle'; a.t = 0; }
 }
 function hookOnBait(a) {
   G.hook = { kind: 'boat', a, p: 35, t: 0 }; a.hooked = true; a.held = true; sfxs.reel();
@@ -385,7 +416,7 @@ function upkeep(dt) {
 function update(dt) {
   G.lvT += dt; G.t += dt; if (G.lvT < 0.1) G.goal = null;
   if (G.lvI === 0 && !save.tut) { // first dive: a few tips, once
-    const TUT = [[1, 'Tap a fish to chase it. You eat it automatically once it is in reach.'], [8, 'Drag to look around and steer. Follow the green Food marker.'], [14, 'When a hunter comes, ATTACK appears. Fight it, or Jet and Ink to escape.'], [20, 'Gold markers lead to the pearls. Red markers are hunters.'], [27, 'Sneak to stay quiet. Jet and Ink get you out of trouble.']];
+    const TUT = [[1, 'Hold your finger where you want to go and the squid swims there. Tap a fish to chase it.'], [8, 'Follow the green Food marker. Food in reach is eaten automatically.'], [14, 'When a hunter comes, ATTACK appears. Fight it, or Jet and Ink to escape.'], [20, 'Gold markers lead to the pearls. Red markers are hunters.'], [27, 'Sneak to stay quiet. Jet and Ink get you out of trouble.']];
     G.tutT += dt; if (G.tut < TUT.length && G.tutT > TUT[G.tut][0]) { toast(TUT[G.tut][1], 5); G.tut++; if (G.tut === TUT.length) { save.tut = 1; persist(); } }
   }
   const s = st(), lv = G.lv, land_ = isLand();
@@ -431,14 +462,19 @@ function update(dt) {
   }
   // grapple
   if (G.grip) {
-    const g = G.grip, a = g.a; g.t += dt;
+    const g = G.grip, a = g.a; g.t += dt; g.cdH -= dt; g.cdC -= dt;
     const pt = V().copy(player.pos).addScaledVector(fwd, a.len * 0.45 + G.L * 0.5).addScaledVector(V(0, 1, 0), -G.L * 0.05);
+    player.battle = { foe: a.pos, len: a.len };
     a.pos.lerp(pt, 1 - Math.exp(-5 * dt)); a.dir.copy(fwd).negate().applyAxisAngle(V(0, 1, 0), Math.sin(G.t * 7) * 0.6).normalize(); a.beat = 3;
     player.grip.pt = a.pos;
-    const ratio = Math.sqrt(a.len / G.L), venom = G.ceph.venom ? Math.max(0.25, 1 - g.t / 10) : 1;
-    g.p -= dt * 10 * ratio * venom * diffK(); G.hp -= dt * 2.2 * ratio * venom / s.armor; G.shake = Math.max(G.shake, 0.3);
-    if (G.hp <= 0) { G.grip = null; player.grip = null; a.held = false; die(`Killed grappling a ${a.sp.n}`); }
-    else if (g.p >= 100) endGrapple(true); else if (g.p <= 0) endGrapple(false);
+    const venom = G.ceph.venom ? Math.max(0.3, 1 - g.t / 10) : 1; G.shake = Math.max(G.shake, 0.2);
+    player.grip.r = damp(player.grip.r, a.len * 0.18, 3, dt);
+    // the foe's attacks: a wind-up you can dodge, then the bite
+    if (g.wind > 0) { g.wind -= dt; if (g.wind <= 0) { if (g.dodged) call('It misses!'); else { bitten(a, (a.id === 'whale' ? 0.75 : 0.6) * venom); call(a.id === 'whale' ? 'The whale crunches down!' : `The ${a.sp.n} bites!`); } g.dodged = false; g.next = rnd(2.2, 3.2) / Math.sqrt(diffK()); } }
+    else if ((g.next -= dt) <= 0) { g.wind = a.id === 'whale' ? 1.1 : 0.85; call(a.id === 'whale' ? 'Its jaw opens: DODGE!' : 'It lunges: DODGE!'); }
+    $('btMe').style.width = clamp(G.hp, 0, 100) + '%'; $('btFoe').style.width = clamp(g.fhp / g.fmax * 100, 0, 100) + '%';
+    $('bHook').classList.toggle('cd', g.cdH > 0); $('bCrush').classList.toggle('cd', g.cdC > 0); $('battle').classList.toggle('warn', g.wind > 0);
+    if (G.hp <= 0) { G.grip = null; player.grip = null; player.battle = null; a.held = false; $('battle').classList.remove('on'); die(`Killed fighting a ${a.sp.n}`); }
   }
   // hooked
   if (G.hook) {
@@ -512,19 +548,20 @@ canvas.addEventListener('pointerdown', e => {
 canvas.addEventListener('pointermove', e => {
   const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
   if (Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 9) p.moved = true;
-  if (p.moved && (G.state === 'play' || G.state === 'menu')) { const k = 0.005 * (camera.fov / 72); G.tyaw -= dx * k; G.tpitch += (save.invY && G.state === 'play' ? 1 : -1) * dy * k; lastInput = performance.now(); }
+  if (p.moved && (G.state === 'menu' || (G.state === 'play' && player.view !== 'chase'))) { const k = 0.005 * (camera.fov / 72); G.tyaw -= dx * k; G.tpitch += (save.invY && G.state === 'play' ? 1 : -1) * dy * k; lastInput = performance.now(); }
 });
 const up = e => {
   const p = pts.get(e.pointerId); pts.delete(e.pointerId); if (!p || p.moved || performance.now() - p.t > 350) return;
   tapGo(e.clientX, e.clientY);
 };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-for (const [id, fn] of [['viewBtn', toggleView], ['grabBtn', grab], ['atkBtn', attack], ['jetBtn', jet], ['inkBtn', ink], ['spdBtn', () => setSpeed((G.spd + 1) % 3)]]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); initAudio(); fn(); });
+for (const [id, fn] of [['bHook', hooks], ['bCrush', crush], ['bDodge', dodge], ['bInk', () => { if (!G.grip) return; if (G.en < 30 || G.inkT > 0) return call('No ink left yet'); const a = G.grip.a; endGrapple(false, true); ink(); G.jetT = 0.6; toast(`You ink the ${a.sp.n} and escape!`); }], ['viewBtn', toggleView], ['grabBtn', grab], ['atkBtn', attack], ['jetBtn', jet], ['inkBtn', ink], ['spdBtn', () => setSpeed((G.spd + 1) % 3)]]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); initAudio(); fn(); });
 const keys = {};
 addEventListener('keydown', e => {
   if (keys[e.code]) return; keys[e.code] = true;
   if (e.code === 'Space') { e.preventDefault(); grab(); }
   if (e.code === 'KeyF') attack();
+  if (G.grip && e.code === 'KeyC') crush(); if (G.grip && e.code === 'KeyQ') $('bInk').dispatchEvent(new Event('pointerdown'));
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') jet();
   if (e.code === 'KeyE' || e.code === 'KeyQ') ink();
   if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') setSpeed(+e.code.slice(-1) - 1);
@@ -533,7 +570,33 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 // Steering: keys turn at a steady rate; letting go levels you out and gently helps aim.
+// Chase view, touch or mouse: hold a finger where you want to go, measured from the squid on screen.
+// The squid turns and swims that way; further from the squid is faster.
+function steerTouch(dt) {
+  let p = null; for (const q of pts.values()) if (q.moved || performance.now() - q.t > 220) { p = q; break; }
+  if (!p || player.view !== 'chase' || G.state !== 'play' || G.grip || G.hook) { if (G.steering) { G.steering = false; setSpeed(G.spd); } return false; }
+  const sp = V().copy(player.pos).project(camera), sx = (sp.x + 1) / 2 * innerWidth, sy = (1 - sp.y) / 2 * innerHeight;
+  const ox = p.x - sx, oy = p.y - sy, m = Math.hypot(ox, oy), R = Math.min(innerWidth, innerHeight) * 0.3;
+  G.goal = null; lastInput = performance.now(); G.steering = true;
+  if (m < 18) { G.thr = 0.05; return true; }
+  const r = V(1, 0, 0).applyQuaternion(camera.quaternion).setY(0).normalize(), f = V(0, 0, -1).applyQuaternion(camera.quaternion).setY(0).normalize();
+  const d = r.multiplyScalar(ox).addScaledVector(f, -oy), ty = Math.atan2(-d.x, -d.z);
+  let dy = ty - G.tyaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); G.tyaw += dy;
+  G.thr = 0.15 + 0.8 * clamp(m / R, 0, 1);
+  // depth looks after itself: tilt toward food or materials in the direction you're heading
+  let tp = isLand() ? -0.32 : 0;
+  if (!isLand()) { let best = null, bd = 1e9; const hd = V(-Math.sin(ty), 0, -Math.cos(ty));
+    for (const it of world.items) if (!it.taken && !it.carry) { const v = V().subVectors(it.pos, player.pos), dd = v.length(); if (dd < G.lv.vis && V(v.x, 0, v.z).normalize().dot(hd) > 0.8 && dd < bd) { bd = dd; best = it.pos; } }
+    if (!best) for (const a of fauna.agents) if (!a.held && edible(a) && a.state !== 'bait') { const v = V().subVectors(a.pos, player.pos), dd = v.length(); if (dd < G.lv.vis * 0.6 && V(v.x, 0, v.z).normalize().dot(hd) > 0.85 && dd < bd) { bd = dd; best = a.pos; } }
+    if (best) tp = clamp(Math.asin(clamp((best.y - player.pos.y) / Math.max(bd, 1e-3), -1, 1)), -1.1, 1.1);
+  }
+  G.tpitch += (tp - G.tpitch) * Math.min(1, dt * 2.5);
+  return true;
+}
 function keyLook(dt) {
+  const steering = steerTouch(dt);
+  { const dy = Math.atan2(Math.sin(player.yaw - (player.camYaw ?? player.yaw)), Math.cos(player.yaw - (player.camYaw ?? player.yaw))); player.camYaw = (player.camYaw ?? player.yaw) + dy * Math.min(1, dt * (steering ? 0.7 : G.grip ? 0 : 2.2)); }
+  if (steering) return;
   let sx = 0, sy = 0;
   if (keys.ArrowLeft || keys.KeyA) sx -= 1; if (keys.ArrowRight || keys.KeyD) sx += 1;
   if (keys.ArrowUp || keys.KeyW) sy -= 1; if (keys.ArrowDown || keys.KeyS) sy += 1;
@@ -594,7 +657,7 @@ function hud(dt) {
   $('gMat').textContent = land_ ? `Bar ${Math.max(0, Math.round(player.pos.z - BAR_Z))} m` : `${MAT[lv.mat].pl} ${G.mats}/${lv.need}`; $('gMat').classList.toggle('ok', !land_ && G.mats >= lv.need);
   $('nzb').style.width = clamp(G.heat / 1.2, 0, 1) * 100 + '%'; $('dgb').style.width = clamp(G.danger / 1.2, 0, 1) * 100 + '%';
   $('inkBtn').style.display = land_ ? 'none' : 'block'; $('jetBtn').textContent = land_ ? 'Lunge' : 'Jet';
-  const g = G.grip || G.hook; $('struggle').style.display = g ? 'block' : 'none'; if (g) $('stb').style.width = clamp(g.p, 0, 100) + '%';
+  const g = G.hook; $('struggle').style.display = g ? 'block' : 'none'; $('ctrl').classList.toggle('battle', !!G.grip); document.body.classList.toggle('battle', !!G.grip); if (g) $('stb').style.width = clamp(g.p, 0, 100) + '%';
   // what is in the reticle (the same target Grab will take)
   let label = '', cls = '';
   if (!g) {

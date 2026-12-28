@@ -22,10 +22,11 @@ After that, every push to `main` redeploys.
 
 | Input | Action |
 | --- | --- |
-| Drag anywhere | Look and steer yourself. The Y axis is inverted by default (drag up to dive, like a flight stick); switch it in the pause menu. You swim where you look, mantle first like a real squid. Let go and you level out |
+| Hold and drag | Chase view: hold your finger where you want to go, measured from the squid on screen. It turns and swims there; further away is faster. The camera swings in behind when you let go, and depth follows food and pearls ahead of you. In Eyes view, drag looks around (Y axis inverted by default; switch in the pause menu) |
 | Tap | Tap a fish, a material or open water: your squid turns and swims there by itself. Anything edible in reach is eaten automatically |
 | **Body / Eyes** | Chase camera behind your squid (default), or see through its own eyes |
 | **Grab** | Snatch whatever is in front of you; it glows when something is in reach. Food and materials in reach are also grabbed automatically |
+| **Battle mode** | When something attacks you, or you attack it, the camera cuts to the two of you. **Hooks** tear with your swivelling hooks, **Crush** squeezes with your arms (hits hard, best on animals near your size, can stop a lunge), **Dodge** when it winds up to bite, **Ink** to escape. Beat a small foe and you eat it; drive off a big one, like a sperm whale, and it flees scarred |
 | **Attack** | Appears only when there's a threat: a hunter closing in, or something too big to eat right in front of you. Charges and wrestles it |
 | Tap fast (wrestling or hooked) | Thrash to win the fight or tear free |
 | **Jet** | Burst of speed to escape or catch up. Loud. On land: lunge, which knocks fishermen flat |

@@ -150,8 +150,7 @@ export class Fauna {
       des.copy(player.pos).addScaledVector(player.vel, clamp(dP / huntSpd, 0, 1.5)).sub(a.pos);
       a.spd = dP < len * 3 ? huntSpd * 1.25 : huntSpd; a.turn = 2.2; a.beat = 2.2;
       if (dP < len * 0.55 + L * 0.35 && game.state === 'play' && !game.grip) {
-        if (big || sp.squid && len > L * 1.4) { game.bitten(a, 1); a.state = 'circle'; a.t = 0; a.wander.copy(toP).negate(); }
-        else game.startGrapple(a, false);
+        game.startGrapple(a, false);
       }
     } else if (a.state === 'circle') {
       des.copy(a.wander).addScaledVector(UP, 0.1); a.spd = huntSpd; a.beat = 2;

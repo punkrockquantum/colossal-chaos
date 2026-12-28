@@ -114,13 +114,26 @@ export class Player {
   setCamera(shake, land) {
     this.look(); this.basis.compose(this.pos, this.quat, new THREE.Vector3(1, 1, 1));
     const c = this.camera; c.position.copy(this.pos); c.quaternion.copy(this.quat);
+    const b = this.battle; this.bk = clamp((this.bk || 0) + (b ? 1 : -1) * 0.06, 0, 1);
+    if (b || this.bk > 0) this.battleCam = this.battleCam || new THREE.PerspectiveCamera();
+    if (b) { // battle camera: side-on, framing both animals, slowly circling
+      const mid = V().addVectors(this.pos, b.foe).multiplyScalar(0.5), ax = V().subVectors(b.foe, this.pos), span = ax.length() + b.len * 0.5 + this.L;
+      const side = V(-ax.z, 0, ax.x).normalize(), ang = Math.sin(performance.now() / 4000) * 0.5, cam = this.battleCam;
+      side.applyAxisAngle(V(0, 1, 0), ang); cam.position.copy(mid).addScaledVector(side, Math.max(span * 0.9, this.L * 2)).add(V(0, span * 0.22, 0));
+      if (this.floorFn) cam.position.y = Math.max(cam.position.y, this.floorFn(cam.position.x, cam.position.z) + 0.3 * this.L);
+      cam.up.set(0, 1, 0); cam.lookAt(mid); this.lastMid = mid;
+    }
     if (this.view === 'chase') { // behind and above the squid, looking past it
-      const upv = V(0, 1, 0).applyQuaternion(this.quat), L = land ? this.L * 1.2 : this.L;
-      c.position.addScaledVector(this.fwd, -1.0 * L).addScaledVector(upv, 0.72 * L);
+      // The camera keeps its own heading, which follows the squid's lazily, so the view doesn't
+      // spin while you steer; it also leans only half as much as the squid dives or climbs.
+      const L = land ? this.L * 1.2 : this.L, cy = this.camYaw ?? this.yaw, cp = this.pitch * 0.5;
+      const cf = V(-Math.sin(cy) * Math.cos(cp), Math.sin(cp), -Math.cos(cy) * Math.cos(cp)), upv = V(0, 1, 0);
+      c.position.addScaledVector(cf, -1.0 * L).addScaledVector(upv, 0.72 * L);
       if (this.floorFn) c.position.y = Math.max(c.position.y, this.floorFn(c.position.x, c.position.z) + 0.15 * L);
-      c.up.copy(upv); c.lookAt(V().copy(this.pos).addScaledVector(this.fwd, 0.6 * L));
+      c.up.copy(upv); c.lookAt(V().copy(this.pos).addScaledVector(cf, 0.6 * L));
     }
     if (shake > 0) { c.position.x += (Math.random() - 0.5) * shake * this.L * 0.05; c.position.y += (Math.random() - 0.5) * shake * this.L * 0.05; c.rotateZ((Math.random() - 0.5) * shake * 0.03); }
+    if (this.bk > 0 && this.battleCam) { const e = this.bk * this.bk * (3 - 2 * this.bk); c.position.lerp(this.battleCam.position, e); c.quaternion.slerp(this.battleCam.quaternion, e); }
     c.near = Math.max(0.004, this.L * 0.012); c.updateProjectionMatrix(); c.updateMatrixWorld();
     // light organs: a beam ahead, and a soft fill on your own arms
     const lt = V().set(0, 0.02, -1).applyQuaternion(this.quat);
