@@ -14,7 +14,7 @@ const V = () => new THREE.Vector3();
 
 /* ---------- save ---------- */
 const SKEY = 'colossal-chaos-3d';
-const save = { reached: 0, won: 0, ceph: 0, quality: matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency || 8) <= 4 ? 1 : 2 };
+const save = { bright: 1, reached: 0, won: 0, ceph: 0, quality: matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency || 8) <= 4 ? 1 : 2 };
 try { Object.assign(save, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) {}
 const persist = () => { try { localStorage.setItem(SKEY, JSON.stringify(save)); } catch (e) {} };
 const cephOpen = i => i === 0 || (i < 5 ? save.reached >= i : save.won > 0);
@@ -120,6 +120,7 @@ function buildLevel(i) {
   }
   post.setGrade(lv.grade); if (!lv.land) post.g.uSat.value *= lv.sun < 0.3 ? 0.3 : 0.75; camera.updateProjectionMatrix();
   player.setCeph(G.ceph); applyQuality();
+  queueMicrotask(applyBright);
   player.view = save.view || 'chase'; $('viewBtn').textContent = player.view === 'chase' ? 'Eyes' : 'Body'; player.floorFn = lv.land ? groundAt : (x, z) => world.floorAt(x, z);
   G.ready = false; const done = () => { G.ready = true; const b = document.querySelector('#msgCard .btn'); if (b && b.dataset.wait) { b.disabled = false; b.textContent = b.dataset.wait; } $('loading').classList.add('done'); };
   (renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve()).then(done, done);
@@ -187,6 +188,16 @@ function menu() {
   if (!menu.built || G.lvI !== 0 || isLand()) { G.L = 0.6; buildLevel(0); menu.built = true; }
 }
 $('startBtn').onclick = () => { initAudio(); $('title').classList.remove('on'); G.ceph = CEPH[save.ceph]; startLevel(pickLv); };
+const BRIGHT = [['Dark', 1, 1], ['Normal', 1.5, 8], ['Bright', 2.1, 20]];
+function applyBright() {
+  const b = BRIGHT[save.bright ?? 1], lv = G.lv, deep = lv && !lv.land && lv.sun < 0.3;
+  $('bBtn').textContent = 'Brightness: ' + b[0]; if (!lv) return;
+  const h = world.lights && world.lights[0]; if (h && !lv.land) { h.userData.base ??= h.intensity; h.intensity = h.userData.base * (deep ? b[2] : Math.sqrt(b[1])); }
+  renderer.toneMappingExposure = (lv.land ? 0.95 : deep ? 1.15 : 1.05) * (lv.land ? 1 : deep ? b[1] : Math.sqrt(b[1]));
+  post.vol.uniforms.uLamp.value = deep ? 1.6 * G.ceph.lamp / (b[1] * b[1]) : 0;
+  if (player.mat) player.mat.userData.u.uRim.value = lv.land ? 0 : (deep ? 0.12 : 0.04) * (save.bright ?? 1) * (player.view === 'chase' ? 1 : 0.4);
+}
+$('bBtn').onclick = () => { save.bright = ((save.bright ?? 1) + 1) % 3; persist(); applyBright(); };
 $('qBtn').onclick = () => { save.quality = save.quality > 1 ? 1 : 2; persist(); applyQuality(); menu.built = false; menu(); };
 $('music').onclick = () => { initAudio(); $('music').textContent = toggleMusic() ? 'Music on' : 'Music off'; };
 $('sound').onclick = () => { initAudio(); $('sound').textContent = toggleSound() ? 'Sound on' : 'Sound off'; };
@@ -298,7 +309,7 @@ function grow(len, val = 1) {
   G.L = Math.min(G.L * (1 + g), lv.target * 1.8); player.L = G.L; G.hp = Math.min(100, G.hp + 6 + 20 * g);
   if (!G.bigToast && G.L >= lv.target) { G.bigToast = true; toast(G.mats >= lv.need ? 'Big enough. Everything is ready.' : `Big enough! Now find the ${MAT[lv.mat].pl.toLowerCase()}.`); }
 }
-function toggleView() { player.view = player.view === 'chase' ? 'fp' : 'chase'; save.view = player.view; persist(); $('viewBtn').textContent = player.view === 'chase' ? 'Eyes' : 'Body'; }
+function toggleView() { player.view = player.view === 'chase' ? 'fp' : 'chase'; save.view = player.view; persist(); $('viewBtn').textContent = player.view === 'chase' ? 'Eyes' : 'Body'; applyBright(); }
 const SPEEDS = [['Sneak', 0.12], ['Swim', 0.45], ['Sprint', 0.9]];
 function setSpeed(i) { G.spd = i; G.thr = SPEEDS[i][1]; $('spdBtn').textContent = SPEEDS[i][0]; }
 const game = { get wary() { return 0.55 + 0.45 * diffK(); }, bitten, startGrapple, get inkT() { return G.inkT; }, get state() { return G.state; }, get grip() { return G.grip || G.hook; }, landHooked, landHit };
@@ -558,7 +569,7 @@ function frame(now) {
   player.updateArms(dt, t, isLand() ? null : world);
   if (!isLand()) { world.update(dt, t, camera, player.vel.length() / Math.max(G.L, 0.3) * 0.6 + (G.jetT > 0 ? 1 : 0), G.L); const u = post.vol.uniforms; u.uLampDir.value.set(0, -0.1, -1).applyQuaternion(player.quat).normalize(); u.uLampRange.value = 4 + G.L * 3; if (G.lv.surface == null) u.uSurf.value = player.pos.y + 25; else u.uSurf.value = G.lv.surface; }
   const lv = G.lv, deep = !lv.land && lv.sun < 0.3;
-  player.lamp.intensity = deep ? 7 * (1 + G.L * 2) * G.ceph.lamp : 0; player.lamp.distance = (lv.vis || 30) * 1.3; player.fill.intensity = (deep ? (player.view === 'chase' ? 0.012 : 0.03) : 0.008) * Math.max(player.L, 0.3) ** 2 * 10;
+  player.lamp.intensity = deep ? 7 * (1 + G.L * 2) * G.ceph.lamp / BRIGHT[save.bright ?? 1][1] : 0; player.lamp.distance = (lv.vis || 30) * 1.3; player.fill.intensity = (deep ? (player.view === 'chase' ? 0.002 : 0.03) : 0.008) / BRIGHT[save.bright ?? 1][1] * Math.max(player.L, 0.3) ** 2 * 10;
   fx.update(dt); glow.update(dt);
   world.lamp = deep && G.ceph.lamp > 0 ? { dir: post.vol.uniforms.uLampDir.value, col: new THREE.Color(G.ceph.glow).multiplyScalar(1.4), r: 3 + G.L * 2.5 } : null;
   const gu = post.g; gu.uHurt.value = G.hurt; gu.uInk.value = clamp((G.inkT - 3.5) / 1.5, 0, 1) * 0.85; gu.uDry.value = isLand() ? clamp(1 - G.water / 35, 0, 1) : 0;

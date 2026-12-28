@@ -12,11 +12,11 @@ const V = () => new THREE.Vector3();
 function armMaterial(ceph) {
   const t = skinTex(ceph.skin);
   const m = new THREE.MeshPhysicalMaterial({ map: t.map, normalMap: t.normalMap, roughnessMap: t.roughnessMap, roughness: 0.42, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.2, envMapIntensity: 0.35, side: THREE.FrontSide, normalScale: new THREE.Vector2(0.8, 0.8) });
-  m.userData.u = { uTime: { value: 0 }, uChroma: { value: 0.5 }, uAlarm: { value: 0 }, uTipGlow: { value: ceph.body === 'vampire' ? 4 : 0 }, uGlowCol: { value: new THREE.Color(ceph.glow) }, uRings: { value: ceph.rings ? 1 : 0 }, uBand: { value: ceph.band ? 1 : 0 } };
+  m.userData.u = { uRim: { value: 0 }, uTime: { value: 0 }, uChroma: { value: 0.5 }, uAlarm: { value: 0 }, uTipGlow: { value: ceph.body === 'vampire' ? 4 : 0 }, uGlowCol: { value: new THREE.Color(ceph.glow) }, uRings: { value: ceph.rings ? 1 : 0 }, uBand: { value: ceph.band ? 1 : 0 } };
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, m.userData.u);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      uniform float uTime, uChroma, uAlarm, uTipGlow, uRings, uBand; uniform vec3 uGlowCol;`).replace('#include <map_fragment>', `#include <map_fragment>
+      uniform float uRim, uTime, uChroma, uAlarm, uTipGlow, uRings, uBand; uniform vec3 uGlowCol;`).replace('#include <map_fragment>', `#include <map_fragment>
       float sA = vMapUv.x / 4.0;
       // passing-cloud display: dark bands of expanded chromatophores travel down the arms
       float wave = sin(vMapUv.x * 9.0 - uTime * 4.0 + sin(vMapUv.y * 6.283) * 1.5);
@@ -25,6 +25,9 @@ function armMaterial(ceph) {
       float ringMask = 0.0;
       if (uRings > 0.5) { vec2 g = fract(vec2(sA * 26.0, vMapUv.y * 4.0)) - 0.5; float d = length(g); ringMask = smoothstep(0.32, 0.26, d) - smoothstep(0.22, 0.16, d); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05,0.06,0.1), ringMask * 0.6); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      // a faint rim of light so your own body reads against the black water
+      float fres = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.5);
+      totalEmissiveRadiance += (diffuseColor.rgb * 0.6 + vec3(0.04, 0.06, 0.08)) * uRim * (0.25 + 1.6 * fres);
       totalEmissiveRadiance += uGlowCol * uTipGlow * smoothstep(0.9, 1.0, sA);
       totalEmissiveRadiance += vec3(0.1, 0.45, 1.0) * ringMask * (0.3 + 4.0 * uAlarm);`);
   };
@@ -113,7 +116,7 @@ export class Player {
     const c = this.camera; c.position.copy(this.pos); c.quaternion.copy(this.quat);
     if (this.view === 'chase') { // behind and above the squid, looking past it
       const upv = V(0, 1, 0).applyQuaternion(this.quat), L = land ? this.L * 1.2 : this.L;
-      c.position.addScaledVector(this.fwd, -1.25 * L).addScaledVector(upv, 0.38 * L);
+      c.position.addScaledVector(this.fwd, -1.05 * L).addScaledVector(upv, 0.42 * L);
       if (this.floorFn) c.position.y = Math.max(c.position.y, this.floorFn(c.position.x, c.position.z) + 0.15 * L);
       c.lookAt(V().copy(this.pos).addScaledVector(this.fwd, 0.8 * L));
     }
@@ -155,7 +158,7 @@ export class Player {
     for (const sg of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.03, 14, 10), eyeM); e.position.set(sg * 0.06, 0.012, 0.035); body.add(e); }
     this.fins = [];
     if (b !== 'octopus') for (const sg of [-1, 1]) {
-      const fs = b === 'cuttle' ? [0.25, 0.03] : b === 'vampire' ? [0.07, 0.06] : [0.12, 0.09], fg = new THREE.CircleGeometry(1, 20); fg.scale(fs[1], 1, fs[0] * 0.5); fg.rotateX(-Math.PI / 2);
+      const fs = b === 'cuttle' ? [0.25, 0.03] : b === 'vampire' ? [0.07, 0.06] : [0.11, 0.06], fg = new THREE.CircleGeometry(1, 20); fg.scale(fs[1], 1, fs[0] * 0.5); fg.rotateX(-Math.PI / 2);
       fg.translate(sg * fs[1] * 0.9, 0, 0); const f = new THREE.Mesh(fg, this.mat); f.position.set(sg * rad * 0.6, 0, -(b === 'cuttle' ? len * 0.5 : len * 0.82)); body.add(f); this.fins.push([f, sg]);
     }
     this.body = body; this.group.add(body);
