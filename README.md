@@ -1,4 +1,6 @@
-# squids-have-feelings-too
+# colossal-chaos
+
+A fork of [squids-have-feelings-too](https://github.com/punkrockquantum/squids-have-feelings-too) for building another version of the game. It keeps its own saves, unlocks and offline cache, so both versions can be installed side by side.
 
 **Colossal: squid to California**: a mobile web game where you are a colossal squid. You hatch 30 cm long in the abyss, eat your way up the food chain, fight off sperm whales, sharks and giant squid, and build a suit that lets you walk out of the sea onto a California beach.
 
@@ -8,7 +10,7 @@ It's plain HTML, CSS and JavaScript drawn on a canvas, with no build step, no de
 
 Once GitHub Pages is switched on (below), the game is live at:
 
-**https://punkrockquantum.github.io/squids-have-feelings-too/**
+**https://punkrockquantum.github.io/colossal-chaos/**
 
 Open it in any browser. It's an installable web app:
 

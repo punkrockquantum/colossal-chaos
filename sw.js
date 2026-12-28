@@ -1,6 +1,6 @@
 // Service worker: caches the game so it loads instantly and plays offline.
 // __BUILD__ is replaced with the commit SHA on deploy, so each release gets a fresh cache.
-const CACHE = 'colossal-__BUILD__';
+const CACHE = 'colossal-chaos-__BUILD__';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'js/core.js', 'js/audio.js', 'js/progress.js', 'js/species.js', 'js/fauna.js', 'js/land.js', 'js/game.js', 'js/grapple.js','js/abilities.js', 'js/humans.js', 'js/bodies.js', 'js/render.js', 'js/main.js',
@@ -13,7 +13,7 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => k.startsWith('colossal-') && k !== CACHE).map(k => caches.delete(k))))
+    .then(keys => Promise.all(keys.filter(k => k.startsWith('colossal-chaos-') && k !== CACHE).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 

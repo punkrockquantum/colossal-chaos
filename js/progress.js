@@ -2,7 +2,7 @@
 'use strict';
 // Everything you do across all games adds to lifetime stats. Milestones unlock cephalopods early
 // (as well as one per finished game), colour morphs, accessories and small perks.
-const PKEY='colossal-squid-prof';
+const PKEY='colossal-chaos-prof';
 function loadP(){try{return Object.assign({meals:0,battles:0,whales:0,levels:0,runs:0,coladas:0,escapes:0,got:{},skin:'',acc:''},JSON.parse(localStorage.getItem(PKEY)||'{}'))}catch(e){return{meals:0,battles:0,whales:0,levels:0,runs:0,coladas:0,escapes:0,got:{},skin:'',acc:''}}}
 let prof=loadP();
 function saveP(){try{localStorage.setItem(PKEY,JSON.stringify(prof))}catch(e){}}

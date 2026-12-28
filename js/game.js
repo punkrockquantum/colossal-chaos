@@ -22,9 +22,9 @@ function newSquid(L,str=1,body='squid'){
 }
 
 /* ---------- save ---------- */
-function save(){try{localStorage.setItem('colossal-squid-save',JSON.stringify({level,L:sq.L,suit,str:sq.str,ceph}))}catch(e){}}
-function load(){try{return JSON.parse(localStorage.getItem('colossal-squid-save')||'null')}catch(e){return null}}
-function clearSave(){try{localStorage.removeItem('colossal-squid-save')}catch(e){}}
+function save(){try{localStorage.setItem('colossal-chaos-save',JSON.stringify({level,L:sq.L,suit,str:sq.str,ceph}))}catch(e){}}
+function load(){try{return JSON.parse(localStorage.getItem('colossal-chaos-save')||'null')}catch(e){return null}}
+function clearSave(){try{localStorage.removeItem('colossal-chaos-save')}catch(e){}}
 const saved=load();if(saved&&saved.level>0)$('contBtn').style.display='block';
 
 /* ---------- UI ---------- */

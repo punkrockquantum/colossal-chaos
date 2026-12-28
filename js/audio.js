@@ -3,7 +3,7 @@
 /* ---------- audio ---------- */
 let AC=null,master=null,sfxBus=null,musBus=null,echo=null,sfxOn=true,musOn=true;
 let song=0,step=0,nextT=0,battleI=0,battleTarget=0,hbT=0,gullT=3;
-try{const p=JSON.parse(localStorage.getItem('colossal-squid-audio')||'{}');if(p.s===false)sfxOn=false;if(p.m===false)musOn=false}catch(e){}
+try{const p=JSON.parse(localStorage.getItem('colossal-chaos-audio')||'{}');if(p.s===false)sfxOn=false;if(p.m===false)musOn=false}catch(e){}
 const mf=n=>440*2**((n-69)/12);
 const SONGS=[
  {bpm:52,root:38,prog:[[0,3,7],[-4,0,3],[-2,2,5],[-5,-2,3]],scale:[0,3,5,7,10],mel:.18,cut:420,pv:.03,lead:'sine',whale:1},
@@ -109,7 +109,7 @@ const sfx={
   ui(){if(!ok())return;note(now(),880,.06,{type:'triangle',vol:.08})},
   gull(){if(!ok())return;const t=now();for(let i=0;i<2;i++)note(t+i*.22,1900,.2,{type:'triangle',vol:.03,slide:.7})},
 };
-function saveAudio(){try{localStorage.setItem('colossal-squid-audio',JSON.stringify({s:sfxOn,m:musOn}))}catch(e){}}
+function saveAudio(){try{localStorage.setItem('colossal-chaos-audio',JSON.stringify({s:sfxOn,m:musOn}))}catch(e){}}
 function audLabels(){$('music').textContent=musOn?'Music on':'Music off';$('sound').textContent=sfxOn?'Sound on':'Sound off'}
 $('music').onclick=()=>{initAudio();musOn=!musOn;if(musBus)musBus.gain.value=musOn?.5:0;audLabels();saveAudio()};
 $('sound').onclick=()=>{initAudio();sfxOn=!sfxOn;if(sfxBus)sfxBus.gain.value=sfxOn?.75:0;audLabels();saveAudio();sfx.ui()};

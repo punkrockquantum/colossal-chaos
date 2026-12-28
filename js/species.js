@@ -72,7 +72,7 @@ function enemyRate(){return(1+.05*SPC().diff)*(1-mercy()*.8)}
 function enemyHp(){return 1+.1*SPC().diff}
 
 /* ---------- unlocks ---------- */
-const UKEY='colossal-squid-ceph';
+const UKEY='colossal-chaos-ceph';
 function loadU(){try{return JSON.parse(localStorage.getItem(UKEY)||'null')||{n:0}}catch(e){return{n:0}}}
 function saveU(u){try{localStorage.setItem(UKEY,JSON.stringify(u))}catch(e){}}
 let unlocks=loadU();
