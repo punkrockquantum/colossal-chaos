@@ -1,0 +1,190 @@
+// Colossal Chaos: you, seen from inside. The camera sits at the squid's eye; its arms and
+// tentacles are real geometry in the world, lagging behind with water drag when you turn, bundling
+// when you jet, shooting out to strike, wrapping prey and grappling foes. Skin has PBR detail maps
+// and live chromatophores that ripple colour along the arms the way real cephalopods do.
+import * as THREE from 'three';
+import { skinTex } from './textures.js';
+import { clamp, lerp, TAU, damp } from './data.js';
+
+const N = 22, R = 10; // points per arm, sides of the tube
+const V = () => new THREE.Vector3();
+
+function armMaterial(ceph) {
+  const t = skinTex(ceph.skin);
+  const m = new THREE.MeshPhysicalMaterial({ map: t.map, normalMap: t.normalMap, roughnessMap: t.roughnessMap, roughness: 0.42, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.2, envMapIntensity: 0.35, side: THREE.FrontSide, normalScale: new THREE.Vector2(0.8, 0.8) });
+  m.userData.u = { uTime: { value: 0 }, uChroma: { value: 0.5 }, uAlarm: { value: 0 }, uTipGlow: { value: ceph.body === 'vampire' ? 4 : 0 }, uGlowCol: { value: new THREE.Color(ceph.glow) }, uRings: { value: ceph.rings ? 1 : 0 }, uBand: { value: ceph.band ? 1 : 0 } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      uniform float uTime, uChroma, uAlarm, uTipGlow, uRings, uBand; uniform vec3 uGlowCol;`).replace('#include <map_fragment>', `#include <map_fragment>
+      float sA = vMapUv.x / 4.0;
+      // passing-cloud display: dark bands of expanded chromatophores travel down the arms
+      float wave = sin(vMapUv.x * 9.0 - uTime * 4.0 + sin(vMapUv.y * 6.283) * 1.5);
+      diffuseColor.rgb *= 1.0 - uChroma * smoothstep(0.2, 0.9, wave) * 0.45;
+      if (uBand > 0.5) diffuseColor.rgb *= 0.35 + 0.65 * step(0.0, sin(sA * 40.0));
+      float ringMask = 0.0;
+      if (uRings > 0.5) { vec2 g = fract(vec2(sA * 26.0, vMapUv.y * 4.0)) - 0.5; float d = length(g); ringMask = smoothstep(0.32, 0.26, d) - smoothstep(0.22, 0.16, d); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05,0.06,0.1), ringMask * 0.6); }`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance += uGlowCol * uTipGlow * smoothstep(0.9, 1.0, sA);
+      totalEmissiveRadiance += vec3(0.1, 0.45, 1.0) * ringMask * (0.3 + 4.0 * uAlarm);`);
+  };
+  m.customProgramCacheKey = () => 'arm';
+  return m;
+}
+
+class Arm {
+  constructor(mat, opts) {
+    Object.assign(this, opts);
+    this.pts = Array.from({ length: N }, V); this.vel = Array.from({ length: N }, V); this.init = false;
+    const n = N * (R + 1), g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    const uv = new Float32Array(n * 2), idx = [];
+    for (let i = 0; i < N; i++) for (let j = 0; j <= R; j++) { uv[(i * (R + 1) + j) * 2] = (i / (N - 1)) * 4; uv[(i * (R + 1) + j) * 2 + 1] = j / R; }
+    for (let i = 0; i < N - 1; i++) for (let j = 0; j < R; j++) { const a = i * (R + 1) + j, b = a + R + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx);
+    this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.castShadow = true;
+    this.T = Array.from({ length: N }, V); this.Nm = Array.from({ length: N }, V); this.B = Array.from({ length: N }, V); this.rad = new Float32Array(N);
+  }
+  radiusAt(s, L) {
+    const base = this.thick * L;
+    if (this.tent) return base * (0.45 + (s > 0.78 ? 0.9 * Math.sin((s - 0.78) / 0.22 * Math.PI) : 0)) * (1 - s * 0.3) + 0.0015 * L;
+    return base * (0.12 + 0.88 * Math.pow(1 - s, 0.65)) + 0.0008 * L;
+  }
+  // Tube along the points, parallel-transport frames so it never twists.
+  rebuild(L, inward) {
+    const p = this.pts, T = this.T, Nm = this.Nm, B = this.B, pos = this.mesh.geometry.attributes.position.array, nor = this.mesh.geometry.attributes.normal.array;
+    for (let i = 0; i < N; i++) T[i].subVectors(p[Math.min(N - 1, i + 1)], p[Math.max(0, i - 1)]).normalize();
+    Nm[0].copy(inward).addScaledVector(T[0], -inward.dot(T[0])).normalize();
+    for (let i = 1; i < N; i++) { Nm[i].copy(Nm[i - 1]).addScaledVector(T[i], -Nm[i - 1].dot(T[i])).normalize(); }
+    const c = V();
+    for (let i = 0; i < N; i++) {
+      B[i].crossVectors(T[i], Nm[i]); const r = (this.rad[i] = this.radiusAt(i / (N - 1), L));
+      for (let j = 0; j <= R; j++) {
+        const a = (j / R) * TAU, ca = Math.cos(a), sa = Math.sin(a), k = (i * (R + 1) + j) * 3;
+        // squash the oral side flat, where the suckers sit
+        const flat = ca > 0 ? 0.7 : 1;
+        c.copy(Nm[i]).multiplyScalar(ca * flat).addScaledVector(B[i], sa);
+        pos[k] = p[i].x + c.x * r; pos[k + 1] = p[i].y + c.y * r; pos[k + 2] = p[i].z + c.z * r;
+        c.normalize(); nor[k] = c.x; nor[k + 1] = c.y; nor[k + 2] = c.z;
+      }
+    }
+    this.mesh.geometry.attributes.position.needsUpdate = true; this.mesh.geometry.attributes.normal.needsUpdate = true;
+  }
+}
+
+export class Player {
+  constructor(scene, camera) {
+    this.scene = scene; this.camera = camera; this.group = new THREE.Group(); scene.add(this.group);
+    this.pos = V(); this.vel = V(); this.yaw = 0; this.pitch = 0; this.roll = 0; this.L = 0.3;
+    this.basis = new THREE.Matrix4(); this.quat = new THREE.Quaternion(); this.fwd = V();
+    this.lamp = new THREE.SpotLight(0xffffff, 0, 20, 0.42, 0.7, 1.6); this.lamp.position.set(0, 0, 0); this.lampTarget = new THREE.Object3D(); this.lamp.target = this.lampTarget;
+    this.fill = new THREE.PointLight(0xffffff, 0, 3, 2);
+    scene.add(this.lamp, this.lampTarget, this.fill);
+    this.mode = 'swim'; this.strike = null; this.hold = null; this.grip = null; this.t = 0; this.walk = 0;
+  }
+  setCeph(ceph) {
+    for (const a of this.arms || []) { this.group.remove(a.mesh); a.mesh.geometry.dispose(); }
+    if (this.suckers) { this.group.remove(this.suckers); this.group.remove(this.hooks); }
+    this.ceph = ceph; this.mat = armMaterial(ceph); this.arms = [];
+    const b = ceph.body, nArms = 8, hasTent = b === 'squid' || b === 'cuttle' || b === 'vampire';
+    const armLen = { squid: 0.32, cuttle: 0.18, octopus: 0.72, vampire: 0.38 }[b] * (ceph.id === 'blue' ? 0.7 : 1);
+    const thick = { squid: 0.019, cuttle: 0.022, octopus: 0.024, vampire: 0.017 }[b] * (ceph.id === 'mimic' ? 0.7 : 1);
+    // Arms sit in a ring around the mouth; from the eye they spread mostly sideways and down.
+    for (let j = 0; j < nArms; j++) {
+      const a = Math.PI * 0.5 + (j + 0.5) / nArms * TAU;
+      this.arms.push(new Arm(this.mat, { a, len: armLen * (1 - 0.12 * Math.abs(Math.sin(a))), thick, tent: false, j }));
+    }
+    if (hasTent) for (const sg of [-1, 1]) this.arms.push(new Arm(this.mat, { a: -Math.PI / 2 + sg * 0.35, len: b === 'vampire' ? 0.75 : b === 'cuttle' ? 0.45 : 0.62, thick: b === 'vampire' ? 0.006 : 0.009, tent: true, j: 8 + (sg > 0 ? 1 : 0) }));
+    for (const a of this.arms) this.group.add(a.mesh);
+    // suckers on every arm (toothed rings), swivelling hooks on a colossal's arms and clubs
+    const per = 9, nS = this.arms.length * per;
+    this.suckers = new THREE.InstancedMesh(new THREE.TorusGeometry(1, 0.45, 6, 10), new THREE.MeshPhysicalMaterial({ color: new THREE.Color(ceph.skin[2]).lerp(new THREE.Color(0xf4e8e0), 0.6), roughness: 0.3, clearcoat: 1 }), nS);
+    this.suckers.frustumCulled = false; this.group.add(this.suckers);
+    this.hooks = new THREE.InstancedMesh(new THREE.ConeGeometry(0.5, 2.2, 6).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 0.25, metalness: 0.1 }), this.arms.length * 4);
+    this.hooks.frustumCulled = false; this.hooks.visible = ceph.id === 'colossal'; this.group.add(this.hooks);
+    this.lamp.color.set(ceph.glow); this.fill.color.set(ceph.glow);
+    for (const a of this.arms) a.init = false;
+  }
+  look() { this.quat.setFromEuler(new THREE.Euler(this.pitch, this.yaw, this.roll, 'YXZ')); this.fwd.set(0, 0, -1).applyQuaternion(this.quat); return this.fwd; }
+  setCamera(shake, land) {
+    this.look(); this.basis.compose(this.pos, this.quat, new THREE.Vector3(1, 1, 1));
+    const c = this.camera; c.position.copy(this.pos); c.quaternion.copy(this.quat);
+    if (shake > 0) { c.position.x += (Math.random() - 0.5) * shake * this.L * 0.05; c.position.y += (Math.random() - 0.5) * shake * this.L * 0.05; c.rotateZ((Math.random() - 0.5) * shake * 0.03); }
+    c.near = Math.max(0.004, this.L * 0.012); c.updateProjectionMatrix(); c.updateMatrixWorld();
+    // light organs: a beam ahead, and a soft fill on your own arms
+    const lt = V().set(0, 0.02, -1).applyQuaternion(this.quat);
+    this.lamp.position.copy(this.pos).addScaledVector(lt, this.L * 0.08); this.lampTarget.position.copy(this.pos).addScaledVector(lt, 10); this.lampTarget.updateMatrixWorld();
+    this.fill.position.copy(V().set(0, 0.02, -0.12).multiplyScalar(this.L).applyMatrix4(this.basis)); this.fill.distance = this.L * 1.4;
+  }
+  // Where an arm point wants to be, in the eye's local frame (metres).
+  local(a, s, t, out) {
+    const L = this.L, m = this.mode, len = a.len * L, ring = 0.03 * L;
+    const cx = 0, cy = -0.15 * L, cz = -0.1 * L;
+    let spread = m === 'jet' ? 0.06 : 0.42 + 0.1 * Math.sin(t * 0.6 + a.j);
+    if (a.tent) spread *= 0.35;
+    const ang = a.a + Math.sin(t * 0.9 + a.j * 1.7) * 0.12 * s;
+    const ex = Math.cos(ang) * 1.2, ey = Math.sin(ang) * 0.55 - 0.15;
+    const reach = (m === 'jet' ? 1.1 : 0.95) * len;
+    let r = ring + s * reach * Math.sin(spread) + Math.pow(s, 2.5) * len * (m === 'jet' ? 0.02 : 0.22 + 0.08 * Math.sin(t * 1.3 + a.j));
+    const z = cz - s * reach * Math.cos(spread * 0.7);
+    out.set(cx + ex * r, cy + ey * r - s * len * (a.tent ? 0.1 : 0.16), z);
+    // undulation
+    const w = Math.sin(t * (m === 'jet' ? 6 : 1.6) + a.j * 1.9 - s * 5) * (m === 'jet' ? 0.01 : 0.05) * len * s;
+    out.x += w * -Math.sin(ang); out.y += w * Math.cos(ang);
+    if (m === 'walk') {
+      // arms reach to the sand: tips planted, lifted in a travelling gait
+      const ground = -this.eyeH, ph = this.walk * 2 + a.j * 0.785, lift = Math.max(0, Math.sin(ph)) * 0.08 * L;
+      const k = s * s; out.y = lerp(out.y, ground + lift * s, k); out.z = lerp(out.z, out.z - s * len * 0.5 - Math.cos(ph) * 0.06 * L * s, k);
+      out.x *= 1 + 0.6 * s;
+    }
+    return out;
+  }
+  updateArms(dt, t, world) {
+    if (!this.arms) return;
+    this.t = t; this.mat.userData.u.uTime.value = t;
+    const inv = this.basis, tmp = V(), loc = V(), L = this.L, inward = V(), center = V(0, -0.12 * L, -0.25 * L).applyMatrix4(inv);
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = V(), up = V(0, 1, 0); let si = 0, hi = 0;
+    for (const a of this.arms) {
+      let target = null, ext = 0, wrap = null, wrapR = 0;
+      if (a.tent && this.strike) { target = this.strike.pt; ext = this.strike.e; }
+      if (this.hold && !a.tent) { wrap = this.hold.pt; wrapR = this.hold.r; }
+      if (this.hold && a.tent) { wrap = this.hold.pt; wrapR = this.hold.r * 1.1; }
+      if (this.grip) { wrap = this.grip.pt; wrapR = this.grip.r; }
+      const root = this.local(a, 0, t, V()).applyMatrix4(inv);
+      for (let i = 0; i < N; i++) {
+        const s = i / (N - 1); this.local(a, s, t, loc).applyMatrix4(inv);
+        if (target) { tmp.copy(root).lerp(target, s * ext); tmp.y += Math.sin(s * Math.PI) * 0.03 * L * (1 - ext); loc.lerp(tmp, clamp(ext * 1.5, 0, 1)); }
+        if (wrap) {
+          // reach out, then coil around the held body
+          const k = clamp((s - 0.25) / 0.5, 0, 1), ang = a.a + s * 5 + t * (this.grip ? 3 : 1);
+          tmp.set(Math.cos(ang) * wrapR, Math.sin(ang) * wrapR, 0).applyQuaternion(this.quat).add(wrap);
+          loc.lerp(tmp, k * (this.grip ? 0.95 : 0.85));
+        }
+        // water drag: tips lag, roots are fixed to the head
+        const p = a.pts[i];
+        if (!a.init || i === 0) p.copy(loc);
+        else { const k = (this.grip || target ? 30 : 8) + (1 - s) * 45; p.lerp(loc, 1 - Math.exp(-k * dt)); }
+        if (world && world.floorY != null) { const fy = world.floorAt(p.x, p.z) + a.thick * L * 0.5; if (p.y < fy) p.y = fy; }
+      }
+      a.init = true;
+      inward.subVectors(center, root).normalize();
+      a.rebuild(L, inward);
+      // suckers along the oral side, hooks near the tips
+      for (let k = 0; k < 9; k++) {
+        const i = Math.round(lerp(a.tent ? 15 : 3, N - 2, k / 8)), r = a.rad[i];
+        tmp.copy(a.pts[i]).addScaledVector(a.Nm[i], r * 0.72);
+        Q.setFromUnitVectors(V(0, 0, 1), a.Nm[i]); S.setScalar(r * (a.tent ? 0.38 : 0.24));
+        M.compose(tmp, Q, S); this.suckers.setMatrixAt(si++, M);
+      }
+      for (let k = 0; k < 4; k++) {
+        const i = N - 3 - k * 2, r = a.rad[i];
+        tmp.copy(a.pts[i]).addScaledVector(a.Nm[i], r * 0.8); Q.setFromUnitVectors(V(0, 0, 1), V().copy(a.T[i]).negate().addScaledVector(a.Nm[i], 0.6).normalize()); S.setScalar(r * 0.4);
+        M.compose(tmp, Q, S); this.hooks.setMatrixAt(hi++, M);
+      }
+    }
+    this.suckers.instanceMatrix.needsUpdate = true; this.hooks.instanceMatrix.needsUpdate = true;
+  }
+  // Tentacle tip position (for picking up what was struck).
+  tip() { const a = this.arms.find(x => x.tent) || this.arms[0]; return a.pts[N - 1]; }
+}

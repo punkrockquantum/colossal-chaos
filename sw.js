@@ -3,7 +3,12 @@
 const CACHE = 'colossal-chaos-__BUILD__';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
-  'js/core.js', 'js/audio.js', 'js/progress.js', 'js/species.js', 'js/fauna.js', 'js/land.js', 'js/game.js', 'js/grapple.js','js/abilities.js', 'js/humans.js', 'js/bodies.js', 'js/render.js', 'js/main.js',
+  'src/main.js', 'src/data.js', 'src/textures.js', 'src/creatures.js', 'src/world.js', 'src/player.js', 'src/fauna.js', 'src/land.js', 'src/post.js', 'src/audio.js',
+  'vendor/three/three.module.js', 'vendor/three/three.core.js',
+  'vendor/three/addons/postprocessing/EffectComposer.js', 'vendor/three/addons/postprocessing/RenderPass.js', 'vendor/three/addons/postprocessing/ShaderPass.js',
+  'vendor/three/addons/postprocessing/MaskPass.js', 'vendor/three/addons/postprocessing/Pass.js', 'vendor/three/addons/postprocessing/UnrealBloomPass.js',
+  'vendor/three/addons/postprocessing/OutputPass.js', 'vendor/three/addons/shaders/CopyShader.js', 'vendor/three/addons/shaders/LuminosityHighPassShader.js',
+  'vendor/three/addons/shaders/OutputShader.js', 'vendor/three/addons/objects/Reflector.js', 'vendor/three/addons/utils/BufferGeometryUtils.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'
 ];
 

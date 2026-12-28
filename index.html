@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Colossal Chaos</title>
-<meta name="claude:search" content="A mobile ocean survival game where you play a colossal squid that starts as a tiny juvenile in the abyss and grows by eating smaller sea creatures. Tap to steer, double tap to jet-dash, fight off hunting sperm whales and gather materials to build a suit for life on land. Five sea levels rise from the dark deep sea to a sunlit kelp forest, then a land level on a California beach ends at a tiki bar. It has a generative underwater soundtrack that builds during battles. Swimming fast and growing big raises a noise meter that draws sharks, rival squid and whales into battles. Similar to feeding-frenzy and grow-to-survive arcade games.">
+<meta name="claude:search" content="A first-person 3D ocean survival game where you are a colossal squid, seeing the deep sea through its eyes with your own arms and tentacles in front of you. Start as a 30 cm hatchling in the pitch-black abyss lit only by bioluminescence, hunt real-sized lanternfish, tuna and sea lions, flee sleeper sharks, great whites and sperm whales, and rise through five depths to a sunlit California kelp forest, then crawl up a beach past fishermen to a tiki bar for piña coladas. Realistic rendering with PBR materials, volumetric light shafts, bloom, planar reflections and colour grading.">
 <meta name="theme-color" content="#01040a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -16,45 +16,53 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }</script>
 </head>
 <body>
 <canvas id="c"></canvas>
+
 <div id="hud">
-  <div class="row"><div id="lvl"></div><div id="miles"></div></div>
-  <div class="bars"><div class="bar"><i id="hpb"></i><span>Health</span></div><div class="bar en"><i id="enb"></i><span>Jet</span></div><div class="bar nz" id="nz"><i id="nzb"></i><span>Noise</span></div></div>
-  <div class="goals"><div class="goal" id="gSize"></div><div class="goal" id="gMat"></div><div class="goal" id="gStr"></div><div class="goal" id="gAg"></div><div class="goal" id="gJet"></div><div class="goal" id="gInj"></div><div class="goal" id="gScent"></div></div>
-  <div id="boss"><span id="bossN">SPERM WHALE</span><div class="bar"><i id="bossb"></i></div></div>
-  <div id="grip">GRIP · TAP FAST TO SQUEEZE, DOUBLE TAP TO BITE<div class="bar"><i id="gripb"></i></div></div>
+  <div class="top">
+    <div id="lvl"></div>
+    <div class="bars">
+      <div class="bar hp"><i id="hpb"></i><span>Health</span></div>
+      <div class="bar en"><i id="enb"></i><span>Jet</span></div>
+      <div class="bar wt" id="wtw"><i id="wtb"></i><span>Moisture</span></div>
+    </div>
+  </div>
+  <div class="goals"><div class="goal" id="gSize"></div><div class="goal" id="gMat"></div></div>
+  <div class="meters"><div class="meter" id="nz"><span>Noise</span><b><i id="nzb"></i></b></div><div class="meter red" id="dg"><span>Hunted</span><b><i id="dgb"></i></b></div></div>
 </div>
-<div id="aud"><button id="music" type="button">Music on</button><button id="sound" type="button">Sound on</button></div>
-<div id="abil"></div>
+<div id="reticle"><i></i></div>
+<div id="tgt"></div>
+<div id="marks"></div>
+<div id="struggle"><p id="stTitle">GRAPPLE</p><div class="bar"><i id="stb"></i></div><p class="hint">Tap fast to win</p></div>
+<div id="ctrl">
+  <div id="thrW"><span>Fast</span><input id="thr" type="range" min="0" max="100" value="40" aria-label="Swim speed: quiet to fast"><span>Quiet</span></div>
+  <button id="jetBtn" type="button">Jet</button>
+  <button id="inkBtn" type="button">Ink</button>
+  <button id="pauseBtn" type="button" aria-label="Pause">II</button>
+</div>
 <div id="toast"></div>
 
 <div class="ov on" id="title"><div class="card">
-  <p class="k">A survival odyssey from 3,000 m down</p>
-  <h1>Colossal<br><em>to California</em></h1>
-  <p>You hatch in the abyss as a 30 cm colossal squid. Eat anything smaller than you, survive the sperm whales, and build a suit that lets you walk out of the sea onto a California beach.</p>
-  <div class="how"><div><b>Tap</b>Swim toward where you tap. Tap close to creep quietly, far away to swim fast</div><div><b>Double tap</b>Jet-dash. Dash into a hunter or whale to wrap your arms around it</div><div style="grid-column:1/-1"><b>Noise and time</b>Speed, jets and size make noise that draws sperm whales, sharks and rival squid. The longer you take over a level, the more of them find you anyway.</div></div>
+  <p class="k">A first-person survival odyssey from 3,000 m down</p>
+  <h1>Colossal<br><em>Chaos</em></h1>
+  <p>You hatch in the abyss as a 30 cm colossal squid. Through your own eyes, with your arms in front of you, hunt creatures at their real size, hide from the things that hunt you, and grow big enough to walk out onto a California beach.</p>
+  <div class="how">
+    <div><b>Drag</b>Look around. You swim where you look</div>
+    <div><b>Tap</b>Shoot your tentacles at what you tap: eat it, or grapple it if it's big</div>
+    <div><b>Double tap / Jet</b>Jet forward. Loud</div>
+    <div><b>Slider</b>Quiet and slow, or fast and noisy. Noise draws hunters</div>
+    <div style="grid-column:1/-1"><b>Ink</b>Blind a hunter and slip away. Keyboard: mouse or arrows to look, W/S speed, Space jet, E ink, click to strike</div>
+  </div>
+  <div id="species"></div>
+  <div id="levels"></div>
   <button class="btn" id="startBtn" type="button">Dive in</button>
-  <button class="btn alt" id="contBtn" type="button" style="display:none">Continue</button>
-  <button class="btn alt" id="selBtn" type="button">Cephalopods</button>
-  <button class="btn alt" id="unlBtn" type="button">Unlocks &amp; looks</button>
-  <p class="who" id="who">Playing as: Colossal squid</p>
+  <div class="opts"><button id="qBtn" type="button">Quality: High</button><button id="music" type="button">Music on</button><button id="sound" type="button">Sound on</button></div>
 </div></div>
 <div class="ov" id="msg"><div class="card" id="msgCard"></div></div>
-
-<script src="js/core.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/progress.js"></script>
-<script src="js/species.js"></script>
-<script src="js/fauna.js"></script>
-<script src="js/land.js"></script>
-<script src="js/game.js"></script>
-<script src="js/grapple.js"></script>
-<script src="js/abilities.js"></script>
-<script src="js/humans.js"></script>
-<script src="js/render.js"></script>
-<script src="js/bodies.js"></script>
-<script src="js/main.js"></script>
+<noscript><p style="padding:20px">Colossal Chaos needs JavaScript and WebGL 2.</p></noscript>
+<script type="module" src="src/main.js"></script>
 </body>
 </html>
