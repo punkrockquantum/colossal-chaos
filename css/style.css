@@ -31,6 +31,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 .mk::before{content:'';display:block;margin:0 auto 2px;width:12px;height:12px;border:2px solid currentColor;border-radius:50%}
 .mk.edge::before{border-radius:0;border:0;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:12px solid currentColor;transform:rotate(var(--r,0deg))}
 .mk.threat{color:#ff6a4d}
+.mk.food{color:#7dffb0}
 #struggle{position:fixed;left:50%;top:28%;transform:translateX(-50%);width:min(80vw,340px);text-align:center;display:none;pointer-events:none;text-shadow:0 1px 4px #000}
 #struggle p{margin:4px 0;font:700 20px 'Barlow Condensed';letter-spacing:.05em;color:#ffd27a}
 #struggle .hint{font:600 13px Barlow;color:#fff}

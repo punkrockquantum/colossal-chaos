@@ -10,7 +10,7 @@ import { SPECIES } from './creatures.js';
 import { initAudio, setSong, setDanger, setMotion, sfxs, toggleMusic, toggleSound, audio } from './audio.js';
 
 const $ = id => document.getElementById(id);
-const V = () => new THREE.Vector3();
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 /* ---------- save ---------- */
 const SKEY = 'colossal-chaos-3d';
@@ -118,7 +118,7 @@ function buildLevel(i) {
     renderer.toneMappingExposure = lv.sun < 0.3 ? 1.0 : 1.05;
     post.g.uWarp.value = 1; post.g.uAber.value = 0.012; post.g.uVig.value = 1.05; camera.fov = 72; camera.far = lv.vis * 4;
   }
-  post.setGrade(lv.grade); if (!lv.land) post.g.uSat.value *= lv.sun < 0.3 ? 0.3 : 0.75; camera.updateProjectionMatrix();
+  post.setGrade(lv.grade); if (!lv.land) post.g.uSat.value *= lv.sun < 0.3 ? 0.55 : 0.8; camera.updateProjectionMatrix();
   player.setCeph(G.ceph); applyQuality();
   queueMicrotask(applyBright);
   player.view = save.view || 'chase'; $('viewBtn').textContent = player.view === 'chase' ? 'Eyes' : 'Body'; player.floorFn = lv.land ? groundAt : (x, z) => world.floorAt(x, z);
@@ -188,7 +188,7 @@ function menu() {
   if (!menu.built || G.lvI !== 0 || isLand()) { G.L = 0.6; buildLevel(0); menu.built = true; }
 }
 $('startBtn').onclick = () => { initAudio(); $('title').classList.remove('on'); G.ceph = CEPH[save.ceph]; startLevel(pickLv); };
-const BRIGHT = [['Dark', 1, 1], ['Normal', 1.5, 8], ['Bright', 2.1, 20]];
+const BRIGHT = [['Dark', 1.2, 4], ['Normal', 1.9, 16], ['Bright', 2.6, 36]];
 function applyBright() {
   const b = BRIGHT[save.bright ?? 1], lv = G.lv, deep = lv && !lv.land && lv.sun < 0.3;
   $('bBtn').textContent = 'Brightness: ' + b[0]; if (!lv) return;
@@ -305,7 +305,7 @@ function landHooked(fi) {
 }
 function landHit(dmg, msg) { G.hp -= dmg / st().armor; G.hurt = 1; G.shake = 1; sfxs.hurt(); toast(msg); if (G.hp <= 0) die('Netted on the beach'); }
 function grow(len, val = 1) {
-  const lv = G.lv, g = 0.16 * CURVE.grow[G.lvI] * Math.pow(Math.min(len / G.L, 1), 1.2) * val * (G.L > lv.target ? 0.3 : 1);
+  const lv = G.lv, g = 0.3 * CURVE.grow[G.lvI] * Math.pow(Math.min(len / G.L, 1), 0.7) * val * (G.L > lv.target ? 0.3 : 1);
   G.L = Math.min(G.L * (1 + g), lv.target * 1.8); player.L = G.L; G.hp = Math.min(100, G.hp + 6 + 20 * g);
   if (!G.bigToast && G.L >= lv.target) { G.bigToast = true; toast(G.mats >= lv.need ? 'Big enough. Everything is ready.' : `Big enough! Now find the ${MAT[lv.mat].pl.toLowerCase()}.`); }
 }
@@ -325,7 +325,8 @@ function upkeep(dt) {
   G.spawnT -= dt;
   if (G.spawnT <= 0) {
     G.spawnT = 0.35; const prey = fauna.agents.filter(a => !a.pred && !a.boat), food = prey.filter(edible).length;
-    if (prey.length < 90 || food < 30) spawnPrey(food < 15 ? rnd(G.L * 3, lv.vis * 0.6) : undefined);
+    const near = prey.filter(a => edible(a) && a.pos.distanceTo(player.pos) < lv.vis * 0.6).length;
+    if (prey.length < 90 || food < 30 || near < 14) spawnPrey(near < 14 ? rnd(G.L * 3 + 2, lv.vis * 0.5) : undefined);
   }
   G.danger = clamp((G.lvT - CURVE.grace[G.lvI] - 20) / CURVE.ramp[G.lvI], 0, 1.5);
   G.predT -= dt * (0.5 + 2.4 * G.heat) * (1 + 1.2 * G.danger) * diffK();
@@ -551,6 +552,8 @@ function hud(dt) {
   else {
     const near = world.items.filter(it => !it.taken).map(it => [it, it.pos.distanceTo(player.pos)]).sort((a, b) => a[1] - b[1]).slice(0, 2);
     for (const [it, d] of near) place(marker(mi++), it.pos, `${MAT[it.kind].n} ${Math.round(d)} m`);
+    { let fb = null, fd = 1e9; for (const a of fauna.agents) if (!a.pred && !a.held && edible(a)) { const d = a.pos.distanceTo(player.pos); if (d < fd) { fd = d; fb = a; } }
+      if (fb && fd > reach() * 1.5) place(marker(mi++), fb.pos, `Food ${Math.round(fd)} m`, 'food'); }
     for (const a of fauna.agents) if (a.pred && a.state === 'hunt' && mi < 6) { const d = a.pos.distanceTo(player.pos); if (d < G.lv.vis * 2.6) place(marker(mi++), a.pos, `${a.sp.n} ${Math.round(d)} m`, 'threat'); }
   }
   for (let i = mi; i < mkPool.length; i++) mkPool[i].style.display = 'none';
@@ -569,7 +572,7 @@ function frame(now) {
   player.updateArms(dt, t, isLand() ? null : world);
   if (!isLand()) { world.update(dt, t, camera, player.vel.length() / Math.max(G.L, 0.3) * 0.6 + (G.jetT > 0 ? 1 : 0), G.L); const u = post.vol.uniforms; u.uLampDir.value.set(0, -0.1, -1).applyQuaternion(player.quat).normalize(); u.uLampRange.value = 4 + G.L * 3; if (G.lv.surface == null) u.uSurf.value = player.pos.y + 25; else u.uSurf.value = G.lv.surface; }
   const lv = G.lv, deep = !lv.land && lv.sun < 0.3;
-  player.lamp.intensity = deep ? 7 * (1 + G.L * 2) * G.ceph.lamp / BRIGHT[save.bright ?? 1][1] : 0; player.lamp.distance = (lv.vis || 30) * 1.3; player.fill.intensity = (deep ? (player.view === 'chase' ? 0.002 : 0.03) : 0.008) / BRIGHT[save.bright ?? 1][1] * Math.max(player.L, 0.3) ** 2 * 10;
+  player.lamp.intensity = deep ? 7 * (1 + G.L * 2) * G.ceph.lamp / BRIGHT[save.bright ?? 1][1] : 0; player.lamp.distance = (lv.vis || 30) * 1.3; player.fill.intensity = (deep ? (player.view === 'chase' ? 0.09 : 0.03) : 0.008) / BRIGHT[save.bright ?? 1][1] * Math.max(player.L, 0.3) ** 2 * 10;
   fx.update(dt); glow.update(dt);
   world.lamp = deep && G.ceph.lamp > 0 ? { dir: post.vol.uniforms.uLampDir.value, col: new THREE.Color(G.ceph.glow).multiplyScalar(1.4), r: 3 + G.L * 2.5 } : null;
   const gu = post.g; gu.uHurt.value = G.hurt; gu.uInk.value = clamp((G.inkT - 3.5) / 1.5, 0, 1) * 0.85; gu.uDry.value = isLand() ? clamp(1 - G.water / 35, 0, 1) : 0;

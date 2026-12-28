@@ -9,7 +9,7 @@ import { makeWater, fbm2 } from './world.js';
 import { rnd, ri, pick, clamp, lerp, TAU } from './data.js';
 
 export const LAND_L = 2.5, BAR_Z = -100, HALF_W = 26;
-const V = () => new THREE.Vector3();
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 function colored(parts) {
   const gs = parts.map(([g, c, e = 0]) => {
     g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, col = new THREE.Color(c), a = new Float32Array(n * 3), em = new Float32Array(n).fill(e);

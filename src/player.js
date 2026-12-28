@@ -7,7 +7,7 @@ import { skinTex } from './textures.js';
 import { clamp, lerp, TAU, damp } from './data.js';
 
 const N = 22, R = 10; // points per arm, sides of the tube
-const V = () => new THREE.Vector3();
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 function armMaterial(ceph) {
   const t = skinTex(ceph.skin);
@@ -116,16 +116,16 @@ export class Player {
     const c = this.camera; c.position.copy(this.pos); c.quaternion.copy(this.quat);
     if (this.view === 'chase') { // behind and above the squid, looking past it
       const upv = V(0, 1, 0).applyQuaternion(this.quat), L = land ? this.L * 1.2 : this.L;
-      c.position.addScaledVector(this.fwd, -1.05 * L).addScaledVector(upv, 0.42 * L);
+      c.position.addScaledVector(this.fwd, -1.0 * L).addScaledVector(upv, 0.72 * L);
       if (this.floorFn) c.position.y = Math.max(c.position.y, this.floorFn(c.position.x, c.position.z) + 0.15 * L);
-      c.lookAt(V().copy(this.pos).addScaledVector(this.fwd, 0.8 * L));
+      c.up.copy(upv); c.lookAt(V().copy(this.pos).addScaledVector(this.fwd, 0.6 * L));
     }
     if (shake > 0) { c.position.x += (Math.random() - 0.5) * shake * this.L * 0.05; c.position.y += (Math.random() - 0.5) * shake * this.L * 0.05; c.rotateZ((Math.random() - 0.5) * shake * 0.03); }
     c.near = Math.max(0.004, this.L * 0.012); c.updateProjectionMatrix(); c.updateMatrixWorld();
     // light organs: a beam ahead, and a soft fill on your own arms
     const lt = V().set(0, 0.02, -1).applyQuaternion(this.quat);
-    this.lamp.position.copy(this.pos).addScaledVector(lt, this.L * (this.view === 'chase' ? 0.25 : 0.08)); this.lampTarget.position.copy(this.pos).addScaledVector(lt, 10); this.lampTarget.updateMatrixWorld();
-    this.fill.position.copy(V().set(0, 0.02, -0.12).multiplyScalar(this.L).applyMatrix4(this.basis)); this.fill.distance = this.L * 1.4;
+    this.lamp.position.copy(this.pos).addScaledVector(lt, this.L * (this.view === 'chase' ? 0.6 : 0.08)); this.lampTarget.position.copy(this.pos).addScaledVector(lt, 10); this.lampTarget.updateMatrixWorld();
+    this.fill.position.copy(V().set(0, this.view === 'chase' ? 0.7 : 0.02, this.view === 'chase' ? -0.1 : -0.12).multiplyScalar(this.L).applyMatrix4(this.basis)); this.fill.distance = this.L * (this.view === 'chase' ? 2.6 : 1.4);
   }
   // Where an arm point wants to be, in the eye's local frame (metres). Squid swim mantle-first:
   // the mantle leads, so at rest the arms trail behind the head. They swing forward to strike,
@@ -148,18 +148,37 @@ export class Player {
   // Mantle and fins: what you see of your own body ahead of you (and all of it in chase view).
   buildBody(ceph) {
     if (this.body) { this.group.remove(this.body); this.body.traverse(o => o.geometry && o.geometry.dispose()); }
-    const b = ceph.body, prof = { squid: [0.3, 0.085, 0.6], cuttle: [0.28, 0.11, 0.9], octopus: [0.2, 0.11, 1.4], vampire: [0.24, 0.1, 0.9] }[b];
-    const [len, rad, blunt] = prof, pts = [];
-    for (let i = 0; i <= 20; i++) { const t = i / 20; pts.push(new THREE.Vector2(Math.max(0.002, rad * Math.pow(Math.sin(Math.PI * (0.5 + 0.5 * t)), 0.25 * blunt) * (1 - Math.pow(t, 3 / blunt)) + 0.01 * (1 - t)), t * len)); }
-    const g = new THREE.LatheGeometry(pts, 24); g.rotateX(-Math.PI / 2); g.scale(1, 0.92, 1);
+    // Body plans in units of total length L, measured from the head forward along the mantle.
+    // Colossal squid: a broad, barrel-like mantle about half the animal's length, with a pair of
+    // short, rounded fins at the very tip that meet in a heart shape, and the largest eyes of any animal.
+    const P = {
+      colossal: { len: 0.5, rad: 0.115, taper: 2.2, fin: [0.19, 0.135, 'heart'], head: 0.085, eye: 0.042 },
+      humboldt: { len: 0.5, rad: 0.075, taper: 1.4, fin: [0.24, 0.09, 'rhomb'], head: 0.06, eye: 0.03 },
+      cuttle: { len: 0.32, rad: 0.11, taper: 4, fin: [0.3, 0.035, 'skirt'], head: 0.075, eye: 0.03 },
+      vampire: { len: 0.28, rad: 0.1, taper: 3, fin: [0.08, 0.07, 'ear'], head: 0.07, eye: 0.04 },
+      octopus: { len: 0.22, rad: 0.11, taper: 3.5, fin: null, head: 0.08, eye: 0.025 },
+    }, B = P[ceph.id] || P[ceph.body] || P.colossal;
+    const prof = t => B.rad * Math.pow(Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.95)), 0.35) * (1 - Math.pow(t, B.taper)) + 0.004;
+    const pts = []; for (let i = 0; i <= 24; i++) { const t = i / 24; pts.push(new THREE.Vector2(Math.max(0.001, prof(t)), t * B.len)); }
+    const g = new THREE.LatheGeometry(pts, 28); g.rotateX(-Math.PI / 2); g.scale(1, 0.9, 1);
     const body = new THREE.Group(), mantle = new THREE.Mesh(g, this.mat); mantle.castShadow = true; body.add(mantle);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.065, 16, 12), this.mat); head.scale.set(1.1, 0.9, 0.9); head.position.set(0, 0, 0.03); body.add(head);
-    const eyeM = new THREE.MeshPhysicalMaterial({ color: 0x0a0a12, roughness: 0.05, clearcoat: 1 });
-    for (const sg of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.03, 14, 10), eyeM); e.position.set(sg * 0.06, 0.012, 0.035); body.add(e); }
+    const head = new THREE.Mesh(new THREE.SphereGeometry(B.head, 18, 14), this.mat); head.scale.set(1.05, 0.85, 0.9); head.position.set(0, 0, 0.035); body.add(head);
+    const eyeM = new THREE.MeshPhysicalMaterial({ color: 0x07070c, roughness: 0.04, clearcoat: 1, emissive: new THREE.Color(ceph.glow), emissiveIntensity: 0.02 });
+    for (const sg of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(B.eye, 16, 12), eyeM); e.position.set(sg * B.head * 0.82, B.head * 0.15, 0.04); body.add(e); }
     this.fins = [];
-    if (b !== 'octopus') for (const sg of [-1, 1]) {
-      const fs = b === 'cuttle' ? [0.25, 0.03] : b === 'vampire' ? [0.07, 0.06] : [0.11, 0.06], fg = new THREE.CircleGeometry(1, 20); fg.scale(fs[1], 1, fs[0] * 0.5); fg.rotateX(-Math.PI / 2);
-      fg.translate(sg * fs[1] * 0.9, 0, 0); const f = new THREE.Mesh(fg, this.mat); f.position.set(sg * rad * 0.6, 0, -(b === 'cuttle' ? len * 0.5 : len * 0.82)); body.add(f); this.fins.push([f, sg]);
+    if (B.fin) for (const sg of [-1, 1]) {
+      const [fl, fw, kind] = B.fin, y1 = B.len * 0.99, y0 = kind === 'skirt' ? B.len * 0.05 : kind === 'ear' ? B.len * 0.7 : y1 - fl, sh = new THREE.Shape();
+      // outline in (sideways, along the mantle): root along the mantle, rounded outer edge
+      sh.moveTo(0, y0);
+      if (kind === 'heart') { sh.bezierCurveTo(fw * 0.7, y0 - fl * 0.12, fw * 1.05, y0 + fl * 0.35, fw * 0.8, y0 + fl * 0.7); sh.quadraticCurveTo(fw * 0.45, y1 + fl * 0.02, 0, y1); }
+      else if (kind === 'rhomb') { sh.lineTo(fw, y0 + fl * 0.55); sh.lineTo(0, y1); }
+      else if (kind === 'ear') { sh.bezierCurveTo(fw, y0, fw * 1.1, y0 + fl, 0, y0 + fl); }
+      else { sh.bezierCurveTo(fw, y0, fw, y1, 0, y1); }
+      sh.lineTo(0, y0);
+      const fg = new THREE.ShapeGeometry(sh, 16); if (sg < 0) { fg.scale(-1, 1, 1); const ix = fg.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 2]; ix[i + 2] = t; } } fg.rotateX(-Math.PI / 2);
+      const nrm = fg.attributes.normal; for (let i = 0; i < nrm.count; i++) nrm.setXYZ(i, 0, 1, 0);
+      const uv = fg.attributes.uv, ps = fg.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.35 + Math.abs(ps.getX(i)) * 3, -ps.getZ(i) * 3); // same skin as the mantle
+      const f = new THREE.Mesh(fg, this.mat); this.mat.side = THREE.DoubleSide; body.add(f); this.fins.push([f, sg]);
     }
     this.body = body; this.group.add(body);
   }
@@ -167,7 +186,7 @@ export class Player {
     if (!this.body) return; const L = this.L;
     this.body.visible = this.mode !== 'walk' || this.view === 'chase';
     this.body.position.copy(V().set(0, -0.1 * L, 0.02 * L).applyMatrix4(this.basis)); this.body.quaternion.copy(this.quat); this.body.scale.setScalar(L);
-    const flap = this.mode === 'jet' ? 0.05 : 0.25 + 0.3 * Math.sin(t * 3);
+    const flap = this.mode === 'jet' ? 0.02 : 0.08 + 0.18 * Math.sin(t * 2.2);
     for (const [f, sg] of this.fins) f.rotation.z = sg * flap;
   }
   updateArms(dt, t, world) {
