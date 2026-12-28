@@ -49,7 +49,7 @@ const fail = m => { console.error('FAIL', m); process.exitCode = 1; };
   for (let i = 0; i < 40 && (await ev(() => !!G.hook)); i++) { await ev(() => window.__game.tap(10, 10)); await page.waitForTimeout(250); }
   if ((await ev(() => window.__game.fauna.agents.filter(a => a.state === 'hunt').length)) < 1) fail('tearing free did not draw hunters');
   await ev(() => window.__game.start(5, 0)); await page.waitForTimeout(800);
-  for (let i = 0; i < 3; i++) { await ev(() => { const g = window.__game, P = g.player, gl = g.land.glasses.find(x => !x.done), gp = gl.obj.getWorldPosition(P.pos.clone()); P.pos.set(gp.x, gp.y + 0.3, -97.8); const d = gp.clone().sub(P.pos).normalize(); G.tyaw = P.yaw = Math.atan2(-d.x, -d.z); G.tpitch = P.pitch = Math.asin(d.y); P.setCamera(0); g.tap(innerWidth / 2, innerHeight / 2); }); await page.waitForTimeout(9000); }
+  for (let i = 0; i < 3; i++) { await ev(() => { const g = window.__game, P = g.player, gl = g.land.glasses.find(x => !x.done); if (!gl) return; const gp = gl.obj.getWorldPosition(P.pos.clone()); P.pos.set(gp.x, gp.y + 0.3, -97.8); const d = gp.clone().sub(P.pos).normalize(); G.tyaw = P.yaw = Math.atan2(-d.x, -d.z); G.tpitch = P.pitch = Math.asin(d.y); P.setCamera(0); g.tap(innerWidth / 2, innerHeight / 2); }); await page.waitForTimeout(9000); }
   await page.waitForTimeout(2500);
   if (!/piña coladas/i.test(await ev(() => document.getElementById('msgCard').textContent))) fail('did not win at the bar');
   if (errors.length) fail(errors.slice(0, 5).join('\n'));

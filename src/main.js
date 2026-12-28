@@ -279,6 +279,23 @@ function bestTarget(range = 1) {
   }
   return best && { a: best, pos: best.pos, d: best.pos.distanceTo(o), inR: best.pos.distanceTo(o) < reach() + best.len * 0.5 };
 }
+// The nearest thing worth fighting: a hunter closing in, or something too big to eat right ahead.
+function threat() {
+  if (G.state !== 'play' || isLand()) return null;
+  let best = null, bd = 1e9;
+  for (const a of fauna.agents) {
+    if (a.held || a.state === 'bait' || a.boat) continue; const d = a.pos.distanceTo(player.pos);
+    const hunting = a.pred && (a.state === 'hunt' || a.state === 'circle') && d < G.lv.vis * 0.9, close = !edible(a) && d < reach() * 1.6 + a.len * 0.5;
+    if ((hunting || close) && d < bd) { bd = d; best = a; }
+  }
+  return best;
+}
+function attack() {
+  if (G.state !== 'play') return; if (G.grip || G.hook) return thrash(); if (G.hold || G.strike || G.sip) return;
+  const a = G.foe || threat(); if (!a) return;
+  if (a.pos.distanceTo(player.pos) < reach() + a.len * 0.5) { G.goal = null; G.strike = { pt: a.pos.clone(), e: 0, a }; sfxs.strike(); }
+  else { G.goal = { a, pt: a.pos.clone() }; setSpeed(2); toast(`Charging the ${a.sp.n}`, 1.2); }
+}
 function grab() {
   if (G.state !== 'play') return; if (G.grip || G.hook) return thrash(); if (G.hold || G.strike || G.sip) return;
   const t = bestTarget(1);
@@ -363,7 +380,7 @@ function upkeep(dt) {
 function update(dt) {
   G.lvT += dt; G.t += dt; if (G.lvT < 0.1) G.goal = null;
   if (G.lvI === 0 && !save.tut) { // first dive: a few tips, once
-    const TUT = [[1, 'Tap a fish to chase it. You eat it automatically once it is in reach.'], [8, 'Drag to look around and steer. Follow the green Food marker.'], [16, 'Gold markers lead to the pearls. Red markers are hunters.'], [24, 'Sneak to stay quiet. Jet and Ink get you out of trouble.']];
+    const TUT = [[1, 'Tap a fish to chase it. You eat it automatically once it is in reach.'], [8, 'Drag to look around and steer. Follow the green Food marker.'], [14, 'When a hunter comes, ATTACK appears. Fight it, or Jet and Ink to escape.'], [20, 'Gold markers lead to the pearls. Red markers are hunters.'], [27, 'Sneak to stay quiet. Jet and Ink get you out of trouble.']];
     G.tutT += dt; if (G.tut < TUT.length && G.tutT > TUT[G.tut][0]) { toast(TUT[G.tut][1], 5); G.tut++; if (G.tut === TUT.length) { save.tut = 1; persist(); } }
   }
   const s = st(), lv = G.lv, land_ = isLand();
@@ -497,11 +514,11 @@ const up = e => {
   tapGo(e.clientX, e.clientY);
 };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-for (const [id, fn] of [['viewBtn', toggleView], ['grabBtn', grab], ['jetBtn', jet], ['inkBtn', ink], ['spdBtn', () => setSpeed((G.spd + 1) % 3)]]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); initAudio(); fn(); });
+for (const [id, fn] of [['viewBtn', toggleView], ['grabBtn', attack], ['jetBtn', jet], ['inkBtn', ink], ['spdBtn', () => setSpeed((G.spd + 1) % 3)]]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); initAudio(); fn(); });
 const keys = {};
 addEventListener('keydown', e => {
   if (keys[e.code]) return; keys[e.code] = true;
-  if (e.code === 'Space') { e.preventDefault(); grab(); }
+  if (e.code === 'Space') { e.preventDefault(); attack(); }
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') jet();
   if (e.code === 'KeyE' || e.code === 'KeyQ') ink();
   if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') setSpeed(+e.code.slice(-1) - 1);
@@ -521,13 +538,14 @@ function keyLook(dt) {
   // auto-eat: anything edible in reach gets caught without pressing Grab
   G.autoT = (G.autoT || 0) - dt;
   if (G.state === 'play' && G.autoT <= 0 && !G.hold && !G.strike && !G.sip && !G.grip && !G.hook) {
-    const t = bestTarget(1); if (t && t.inR && (t.item || t.food || (t.a && edible(t.a) && t.a.state !== 'bait'))) { grab(); G.autoT = 0.4; }
+    const t = bestTarget(1); if (t && t.inR && (t.item || t.food || t.glass || (t.a && edible(t.a) && t.a.state !== 'bait'))) { grab(); G.autoT = 0.4; }
     else if (!isLand()) { // anything edible close by, in front or to the side
       let best = null, bd = 1e9; const f = player.fwd;
       for (const a of fauna.agents) { if (a.held || a.state === 'bait' || !edible(a)) continue; const v = V().subVectors(a.pos, player.pos), d = v.length(); if (d < reach() * 0.9 + a.len * 0.5 && v.dot(f) > -0.2 * d && d < bd) { bd = d; best = a; } }
       if (best) { G.strike = { pt: best.pos.clone(), e: 0, a: best }; sfxs.strike(); G.autoT = 0.4; }
     }
   }
+  if (G.goal && G.goal.a && !edible(G.goal.a) && !G.strike && !G.hold && G.goal.a.pos.distanceTo(player.pos) < reach() + G.goal.a.len * 0.5) { const a = G.goal.a; G.goal = null; G.strike = { pt: a.pos.clone(), e: 0, a }; sfxs.strike(); }
   const gp = G.state === 'play' && !G.grip && !G.hook && goalPos();
   if (gp) {
     const d = V().subVectors(gp, player.pos).normalize(), ty = Math.atan2(-d.x, -d.z), tp = isLand() ? -0.32 : Math.asin(clamp(d.y, -1, 1));
@@ -584,7 +602,9 @@ function hud(dt) {
     }
   }
   $('tgt').innerHTML = label; $('tgt').style.display = label ? 'block' : 'none'; $('reticle').className = cls;
-  $('grabBtn').className = cls === 'on' ? 'ready' : cls === 'foe' ? 'foe' : ''; $('grabBtn').textContent = g ? 'Thrash' : isLand() && cls === 'on' && /colada/.test(label) ? 'Drink' : 'Grab';
+  // Attack only appears when there is something to fight
+  const foe = g ? null : threat(); G.foe = foe;
+  $('grabBtn').style.display = g || foe ? 'block' : 'none'; $('grabBtn').className = 'foe'; $('grabBtn').textContent = g ? 'Thrash' : 'Attack';
   // markers: nearest materials (or the bar) and hunters you cannot see
   let mi = 0;
   if (land_) place(marker(mi++), V(0, groundAt(0, BAR_Z) + 2.5, BAR_Z), `Bar ${Math.round(player.pos.z - BAR_Z)} m`);

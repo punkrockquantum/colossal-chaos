@@ -25,12 +25,12 @@ After that, every push to `main` redeploys.
 | Drag anywhere | Look and steer yourself. You swim where you look, mantle first like a real squid. Let go and you level out |
 | Tap | Tap a fish, a material or open water: your squid turns and swims there by itself. Anything edible in reach is eaten automatically |
 | **Body / Eyes** | Chase camera behind your squid (default), or see through its own eyes |
-| **Grab** | Shoot your tentacles at what's in front of you (aim assist). It glows green when what's in front of you is food or a material in reach, and red for a fight. Smaller prey is eaten; anything big, and any hunter, starts a wrestle |
+| **Attack** | Appears only when there's a threat: a hunter closing in, or something too big to eat right in front of you. Charges and wrestles it. Food, materials and drinks need no button |
 | Tap fast (wrestling or hooked) | Thrash to win the fight or tear free |
 | **Jet** | Burst of speed to escape or catch up. Loud. On land: lunge, which knocks fishermen flat |
 | **Sneak / Swim / Sprint** | Slower is quieter, and noise draws hunters |
 | **Ink** | Blind the hunters on your trail; then go quiet to lose them |
-| Keyboard | WASD or arrows steer, V view, Space grab, Shift jet, E ink, 1-3 speed, mouse drag to look, Esc pause |
+| Keyboard | WASD or arrows steer, V view, Space attack, Shift jet, E ink, 1-3 speed, mouse drag to look, Esc pause |
 
 When you aren't steering, your view drifts gently toward nearby food and materials. The first dive shows a few tips. Collected materials are carried up to your eyes and shown before they're stowed. Resolution adjusts itself to keep the frame rate smooth.
 
