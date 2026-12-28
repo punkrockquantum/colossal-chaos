@@ -74,6 +74,8 @@ npm test         # headless Playwright run through every level and the core loop
 npm run build    # bundle and minify into _site/ (what GitHub Pages serves)
 ```
 
+GitHub Pages must have **Source: GitHub Actions** (Settings, Pages) so it serves the built bundle rather than the raw files.
+
 ES modules need a web server; opening `index.html` from disk won't work. Locally the game runs straight from `src/` with no build. The deploy bundles everything into one minified, cache-busted `game-<sha>.js` (about 200 KB gzipped instead of 2 MB of raw modules) and compiles shaders in parallel behind the level card.
 
 ## Code layout
