@@ -35,7 +35,7 @@ const fail = m => { console.error('FAIL', m); process.exitCode = 1; };
   const L0 = await ev(() => G.L);
   for (let i = 0; i < 6; i++) { await aimTap("g.fauna.agents.find(a => !a.pred && !a.held && !a.sp.fight && a.len < G.L * 0.8)"); await page.waitForTimeout(3000); }
   if (!((await ev(() => G.L)) > L0)) fail('eating did not grow the squid');
-  for (let i = 0; i < 3; i++) { await aimTap('g.world.items.find(it => !it.taken)'); await page.waitForTimeout(1500); }
+  for (let i = 0; i < 3; i++) { await aimTap('g.world.items.find(it => !it.taken && !it.carry)'); await page.waitForTimeout(5000); }
   if ((await ev(() => G.mats)) < 3) fail('could not collect pearls');
   await ev(() => { const g = window.__game; G.L = g.player.L = 0.8; const a = g.fauna.spawnPredator(g.player, 'sleeper'); a.len = 1.2; });
   await aimTap('g.fauna.agents.find(a => a.pred)'); await page.waitForTimeout(2500);

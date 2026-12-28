@@ -95,7 +95,7 @@ export class Land {
     G.add(sky);
     const pm = new THREE.PMREMGenerator(this.r), es = new THREE.Scene(); es.add(sky.clone()); sc.environment = pm.fromScene(es, 0.02).texture; sc.environmentIntensity = 0.7;
     const hemi = new THREE.HemisphereLight(0xbfe0ff, 0xd8c098, 0.9), dir = new THREE.DirectionalLight(0xfff0d8, 3.2); dir.position.copy(sun).multiplyScalar(80);
-    if (quality > 0) { dir.castShadow = true; dir.shadow.mapSize.set(quality > 1 ? 2048 : 1024, quality > 1 ? 2048 : 1024); const c = dir.shadow.camera; c.left = c.bottom = -30; c.right = c.top = 30; c.far = 200; dir.shadow.bias = -0.0004; dir.shadow.normalBias = 0.05; }
+    if (quality > 0) { dir.castShadow = true; dir.shadow.mapSize.set(quality > 1 ? 1024 : 512, quality > 1 ? 1024 : 512); const c = dir.shadow.camera; c.left = c.bottom = -30; c.right = c.top = 30; c.far = 200; dir.shadow.bias = -0.0004; dir.shadow.normalBias = 0.05; }
     sc.add(hemi, dir, dir.target); this.lights = [hemi, dir, dir.target]; this.dir = dir;
     // sand
     const st = sandTex('beach'), g = new THREE.PlaneGeometry(140, 260, 160, 300); g.rotateX(-Math.PI / 2); g.translate(0, 0, -60);
@@ -109,7 +109,7 @@ export class Land {
     };
     const sand = new THREE.Mesh(g, sandM); sand.receiveShadow = true; G.add(sand);
     // the Pacific and the tide pools: one planar-reflection water plane at sea level
-    const water = makeWater(700, { y: -0.04, up: true, mode: 2, res: quality > 1 ? 1024 : 512, sky: 0xbfe0ff, deep: 0x1a5a6a, fog: 0.004, fogCol: 0xcfe4f0, refl: 1, scale: 1.5 });
+    const water = makeWater(700, { y: -0.04, up: true, mode: 2, res: quality > 1 ? 512 : 256, sky: 0xbfe0ff, deep: 0x1a5a6a, fog: 0.004, fogCol: 0xcfe4f0, refl: 1, scale: 1.5 });
     G.add(water); this.reflectors.push(water); this.water = water;
     // instanced props: palms, umbrellas and towels, rocks
     const inst = (geo, mat, list) => { const m = new THREE.InstancedMesh(geo, mat, list.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = V(); list.forEach(([x, z, s, r], i) => { M.compose(V().set(x, groundAt(x, z), z), Q.setFromEuler(new THREE.Euler(0, r, 0)), S.setScalar(s)); m.setMatrixAt(i, M); }); m.castShadow = m.receiveShadow = true; G.add(m); return m; };
@@ -142,14 +142,14 @@ export class Land {
     const roof = new THREE.Mesh(new THREE.ConeGeometry(6.4, 1.8, 4, 1, true), new THREE.MeshStandardMaterial({ color: 0xb89a58, roughness: 1, side: THREE.DoubleSide })); roof.rotation.y = Math.PI / 4; roof.scale.set(1, 1, 0.65); roof.position.set(0, 4.3, -1.1); bar.add(roof);
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(4, 1), new THREE.MeshStandardMaterial({ map: signTex(), emissive: 0xffffff, emissiveMap: signTex(), emissiveIntensity: 0.6 })); sign.position.set(0, 3.25, 0.4); bar.add(sign);
     // string lights: emissive bulbs that bloom
-    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffd080, emissive: 0xffb050, emissiveIntensity: 6 }), 24), M = new THREE.Matrix4();
+    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffd080, emissive: 0xffb050, emissiveIntensity: 2 }), 24), M = new THREE.Matrix4();
     for (let i = 0; i < 24; i++) { const t = i / 23; M.makeTranslation(-3.6 + t * 7.2, 3.5 - Math.sin(t * Math.PI) * 0.4, 0.4); bulbs.setMatrixAt(i, M); } bar.add(bulbs);
     // lacquered bar top: a planar mirror
-    const top = makeWater(0, { y: 1.12, up: true, mode: 1, circle: false, res: quality > 1 ? 512 : 256, sky: 0x000000, deep: 0x3a1a08, fog: 0.004, fogCol: 0xcfe4f0, refl: 0.65 });
+    const top = makeWater(0, { y: 1.12, up: true, mode: 1, circle: false, res: quality > 1 ? 256 : 128, sky: 0x000000, deep: 0x3a1a08, fog: 0.004, fogCol: 0xcfe4f0, refl: 0.65 });
     top.geometry.dispose(); top.geometry = new THREE.PlaneGeometry(8.2, 1.2); top.material.uniforms.uScale.value = 0.0; bar.add(top); this.reflectors.push(top);
     // three piña coladas waiting
     this.glasses = [];
-    const glassM = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, transmission: 1, thickness: 0.05, ior: 1.5 }), drinkM = new THREE.MeshPhysicalMaterial({ color: 0xfff4d8, roughness: 0.6, sheen: 1 });
+    const glassM = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, transparent: true, opacity: 0.3, clearcoat: 1 }), drinkM = new THREE.MeshPhysicalMaterial({ color: 0xfff4d8, roughness: 0.6, sheen: 1 });
     for (let i = 0; i < 3; i++) {
       const gl = new THREE.Group(); gl.add(new THREE.Mesh(coladaGeo(), glassM)); const drink = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.04, 0.38, 14), drinkM); drink.position.y = 0.32; gl.add(drink);
       const pine = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.03, 10, 1, false, 0, Math.PI), new THREE.MeshStandardMaterial({ color: 0xf8d040 })); pine.position.set(0.1, 0.55, 0); pine.rotation.x = Math.PI / 2; gl.add(pine);

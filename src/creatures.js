@@ -170,7 +170,7 @@ export function swimMaterial(opts, swim) {
       }`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       uniform vec3 uGlowColor; uniform float uGlowInt, uTime; varying float vGlow;`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      totalEmissiveRadiance += uGlowColor * vGlow * uGlowInt * (0.75 + 0.25 * sin(uTime * 2.3 + vGlow * 7.0));`);
+      totalEmissiveRadiance += uGlowColor * vGlow * uGlowInt * 0.3 * (0.75 + 0.25 * sin(uTime * 2.3 + vGlow * 7.0));`);
   };
   m.customProgramCacheKey = () => 'swim';
   return m;

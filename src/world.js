@@ -123,9 +123,9 @@ function kelpGeo() {
     for (let i = 0; i < p.count; i++) { const t = (p.getY(i) / len) + 0.5; p.setX(i, p.getX(i) * (0.4 + Math.sin(t * Math.PI) * 0.9) + Math.sin(t * 14) * 0.015); p.setZ(i, Math.sin(t * 9 + a) * 0.03); }
     g.translate(0, len / 2, 0); g.rotateZ(-0.7 - Math.random() * 0.5); g.rotateY(a); g.scale(1, 1 / 30, 1); g.translate(0, y, 0); return g;
   };
-  for (let i = 0; i < 34; i++) { const y = 0.03 + i / 34 * 0.95, a = i * 2.4; parts.push(blade(y, a, 0.7 + Math.random() * 0.5)); const b = new THREE.SphereGeometry(0.025, 5, 4); b.scale(1, 1 / 30 * 1.4, 1); b.translate(Math.cos(a) * 0.02, y, Math.sin(a) * 0.02); parts.push(b); }
+  for (let i = 0; i < 18; i++) { const y = 0.03 + i / 18 * 0.95, a = i * 2.4; parts.push(blade(y, a, 0.7 + Math.random() * 0.5)); const b = new THREE.SphereGeometry(0.025, 5, 4); b.scale(1, 1 / 30 * 1.4, 1); b.translate(Math.cos(a) * 0.02, y, Math.sin(a) * 0.02); parts.push(b); }
   // canopy spread at the surface
-  for (let i = 0; i < 12; i++) { const g = new THREE.PlaneGeometry(0.18, 1.4, 1, 4); g.rotateX(-Math.PI / 2); g.translate(0, 0, 0.7); g.rotateY(i * 0.52); g.translate(0, 0.995, 0); parts.push(g); }
+  for (let i = 0; i < 6; i++) { const g = new THREE.PlaneGeometry(0.22, 1.6, 1, 3); g.rotateX(-Math.PI / 2); g.translate(0, 0, 0.8); g.rotateY(i * 1.05); g.translate(0, 0.995, 0); parts.push(g); }
   return mergeAll(parts);
 }
 function mergeAll(parts) {
@@ -195,7 +195,7 @@ function particles(n, { color, size, box, opacity, additive, glow }) {
         vA = clamp(1.0 - d/(uBox*0.5), 0.0, 1.0) * smoothstep(0.0, 0.15, d); }`,
     fragmentShader: `uniform vec3 uColor; uniform float uOpacity, uGlow; varying float vA; varying float vF; varying vec3 vC;
       void main(){ float r = length(gl_PointCoord-0.5); if (r>0.5) discard; float a = (1.0-r*2.0);
-        if (uGlow > 0.5) gl_FragColor = vec4(uColor * (vF*6.0) * a*a, 1.0) * vA;
+        if (uGlow > 0.5) gl_FragColor = vec4(uColor * (vF*2.5) * a*a, 1.0) * vA;
         else gl_FragColor = vec4(vC, a * vA * uOpacity); }`,
   });
   const pts = new THREE.Points(g, m); pts.frustumCulled = false; return pts;
@@ -237,7 +237,7 @@ export class World {
     const hemi = new THREE.HemisphereLight(light.clone().multiplyScalar(0.6 + sun), water.clone().multiplyScalar(0.4), sun < 0.3 ? 0.004 + sun * 0.4 : 0.05 + sun * 0.9);
     const dir = new THREE.DirectionalLight(light.clone().lerp(new THREE.Color(1, 0.97, 0.9), 0.35), sun * 3.2);
     this.sunDir = new THREE.Vector3(0.25, 1, 0.15).normalize(); dir.position.copy(this.sunDir).multiplyScalar(60);
-    if (quality > 1 && sun > 0.5) { dir.castShadow = true; dir.shadow.mapSize.set(2048, 2048); const c = dir.shadow.camera; c.left = c.bottom = -35; c.right = c.top = 35; c.near = 1; c.far = 160; dir.shadow.bias = -0.0005; dir.shadow.normalBias = 0.04; }
+    if (false) { dir.castShadow = true; dir.shadow.mapSize.set(2048, 2048); const c = dir.shadow.camera; c.left = c.bottom = -35; c.right = c.top = 35; c.near = 1; c.far = 160; dir.shadow.bias = -0.0005; dir.shadow.normalBias = 0.04; }
     sc.add(hemi, dir, dir.target); this.lights = [hemi, dir, dir.target]; this.dir = dir;
     this.U.uCaus.value = lv.surface != null ? clamp(sun * (1 - depthM / 70), 0, 1) : 0; this.U.uCausCol.value.copy(light);
 
@@ -260,30 +260,30 @@ export class World {
     }
     // sea surface seen from below, with planar reflection of everything under it
     if (lv.surface != null) {
-      const w = makeWater(700, { y: lv.surface, up: false, mode: 0, res: quality > 1 ? 1024 : 512, sky: light.clone().lerp(new THREE.Color(0xbfe6ff), 0.5).multiplyScalar(2.2), deep: water.clone().multiplyScalar(0.8), fog: 1.55 / lv.vis * 0.55, fogCol: water, refl: 0.85 });
+      const w = makeWater(700, { y: lv.surface, up: false, mode: 0, res: quality > 1 ? 512 : 256, sky: light.clone().lerp(new THREE.Color(0xbfe6ff), 0.5).multiplyScalar(2.2), deep: water.clone().multiplyScalar(0.8), fog: 1.55 / lv.vis * 0.55, fogCol: water, refl: 0.85 });
       G.add(w); this.reflectors.push(w); this.surfaceMesh = w;
     }
     // giant kelp forest, instanced: each plant reaches from the seabed to the surface
     if (lv.kelp) {
       const km = new THREE.MeshStandardMaterial({ color: 0x8a6a1e, roughness: 0.55, metalness: 0, side: THREE.DoubleSide, emissive: 0x2a2208, emissiveIntensity: 0.4 });
       swayKelp(km, this.U); km.userData.keep = false;
-      const n = quality > 1 ? 600 : 380, kelp = new THREE.InstancedMesh(kelpGeo(), km, n), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3();
+      const n = quality > 1 ? 340 : 220, kelp = new THREE.InstancedMesh(kelpGeo(), km, n), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3();
       this.kelpPts = [];
       for (let i = 0; i < n; i++) {
         let x, z; do { const a = rnd(0, TAU), r = 6 + Math.sqrt(Math.random()) * 150; x = Math.cos(a) * r; z = Math.sin(a) * r; } while (Math.hypot(x, z) < 6);
         if (fbm2(x * 0.03, z * 0.03, 3) < 0.36) { i--; continue; }
         const fy = this.floorAt(x, z), h = lv.surface - fy; P.set(x, fy, z); Q.setFromEuler(new THREE.Euler(0, rnd(0, TAU), 0)); S.set(rnd(1.5, 2.6), h, rnd(1.5, 2.6)); M.compose(P, Q, S); kelp.setMatrixAt(i, M); this.kelpPts.push([x, z]);
       }
-      kelp.castShadow = true; kelp.frustumCulled = false; G.add(kelp);
+      kelp.frustumCulled = false; G.add(kelp);
     }
     // marine snow and bioluminescent plankton around the camera
-    this.snow = particles(quality > 1 ? 2600 : 1600, { color: light.clone().lerp(new THREE.Color(0xd8d0c0), 0.6), size: 0.03, box: 14, opacity: 0.35 + 0.4 * lv.snow });
+    this.snow = particles(quality > 1 ? 1500 : 900, { color: light.clone().lerp(new THREE.Color(0xd8d0c0), 0.6), size: 0.03, box: 14, opacity: 0.35 + 0.4 * lv.snow });
     this.snow.material.uniforms.uAmb.value = sun < 0.3 ? 0.04 + sun : 1;
     // fine suspended particulate: a second, denser haze of tiny specks
-    this.dust = particles(quality > 1 ? 3000 : 1800, { color: light.clone().lerp(new THREE.Color(0xb8c0c0), 0.5), size: 0.008, box: 6, opacity: 0.5 });
+    this.dust = particles(quality > 1 ? 1400 : 800, { color: light.clone().lerp(new THREE.Color(0xb8c0c0), 0.5), size: 0.008, box: 6, opacity: 0.5 });
     this.dust.material.uniforms.uAmb.value = sun < 0.3 ? 0.03 : 0.8;
     G.add(this.snow, this.dust);
-    this.plankton = lv.bio > 0 ? particles(1400, { color: 0x3aa8ff, size: 0.045, box: 10, opacity: 1, additive: true, glow: true }) : null;
+    this.plankton = lv.bio > 0 ? particles(quality > 1 ? 900 : 600, { color: 0x3aa8ff, size: 0.045, box: 10, opacity: 1, additive: true, glow: true }) : null;
     if (this.plankton) G.add(this.plankton);
     this.buildSet(lv, quality);
     return this;
@@ -292,13 +292,13 @@ export class World {
   // Level-specific set pieces and the collectible material.
   buildSet(lv, quality) {
     const G = this.group, mat = lv.mat, mc = new THREE.Color(MAT[mat].c), count = lv.need + 3;
-    const glowMat = (c, i = 4) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: i, roughness: 0.2, metalness: 0.1 });
+    const glowMat = (c, i = 1) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: i, roughness: 0.2, metalness: 0.1 });
     const place = (x, z, y) => new THREE.Vector3(x, y ?? this.floorAt(x, z), z);
     const ring = (rMin, rMax) => { const a = rnd(0, TAU), r = rnd(rMin, rMax); return [Math.cos(a) * r, Math.sin(a) * r]; };
     if (mat === 'pearl') {
       // brine pool: a lake of heavy brine on the seabed, mirror-like; vent clams and tubeworms around it
       const bc = new THREE.Vector3(lv.brine.x, 0, lv.brine.z), br = lv.brine.r, fy = this.floorAt(bc.x, bc.z) - 1.2; bc.y = fy;
-      const pool = makeWater(0, { y: fy, up: true, mode: 1, circle: true, radius: br, center: bc, res: quality > 1 ? 1024 : 512, sky: 0x3a6a7a, deep: 0x020608, fog: 1.55 / lv.vis, fogCol: lv.water, refl: 1, scale: 3 });
+      const pool = makeWater(0, { y: fy, up: true, mode: 1, circle: true, radius: br, center: bc, res: quality > 1 ? 512 : 256, sky: 0x3a6a7a, deep: 0x020608, fog: 1.55 / lv.vis, fogCol: lv.water, refl: 1, scale: 3 });
       G.add(pool); this.reflectors.push(pool);
       const vent = new THREE.Mesh(ventGeo(), new THREE.MeshStandardMaterial({ ...rockTex(), color: 0x3a3430, roughness: 0.95 })); vent.position.set(bc.x + 16, this.floorAt(bc.x + 16, bc.z + 4) - 0.5, bc.z + 4); G.add(vent);
       const shim = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 1.2, 10, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0x506070, transparent: true, opacity: 0.08, depthWrite: false })); shim.position.copy(vent.position).add(new THREE.Vector3(0, 13, 0)); G.add(shim);
@@ -313,7 +313,7 @@ export class World {
       const nClam = 40, clams = new THREE.InstancedMesh(cg, clamM, nClam);
       for (let i = 0; i < nClam; i++) { const a = rnd(0, TAU), r = rnd(br * 0.9, br * 2.6), x = bc.x + Math.cos(a) * r, z = bc.z + Math.sin(a) * r, s = rnd(0.12, 0.22); M.compose(place(x, z), Q.setFromEuler(new THREE.Euler(0, rnd(0, TAU), 0)), S.set(s, s, s)); clams.setMatrixAt(i, M); }
       G.add(clams);
-      for (let i = 0; i < count; i++) { const [x, z] = i < 3 ? [bc.x + Math.cos(i * 2) * br * 1.3, bc.z + Math.sin(i * 2) * br * 1.3] : ring(25, 120); this.addItem(mat, place(x, z).add(new THREE.Vector3(0, 0.08, 0)), 0.05, glowMat(mc, 3), 'clam'); }
+      for (let i = 0; i < count; i++) { const [x, z] = i < 3 ? [bc.x + Math.cos(i * 2) * br * 1.3, bc.z + Math.sin(i * 2) * br * 1.3] : ring(25, 120); this.addItem(mat, place(x, z).add(new THREE.Vector3(0, 0.08, 0)), 0.05, glowMat(mc, 0.8), 'clam'); }
     } else if (mat === 'brass') {
       const hull = new THREE.Mesh(hullGeo(), new THREE.MeshStandardMaterial({ ...rockTex(), color: 0x5a3a22, metalness: 0.6, roughness: 0.75 })); const wx = -24, wz = -30;
       hull.position.set(wx, this.floorAt(wx, wz) + 1.2, wz); hull.rotation.set(0.1, 0.6, 0.35); G.add(hull); this.wreck = hull.position;
@@ -321,22 +321,22 @@ export class World {
       for (let i = 0; i < 120; i++) { const [x, z] = ring(2, 30); M.compose(place(wx + x, wz + z), Q.setFromEuler(new THREE.Euler(rnd(-0.2, 0.2), rnd(0, TAU), rnd(-0.2, 0.2))), S.set(rnd(0.5, 3), 1, 1)); debris.setMatrixAt(i, M); }
       G.add(debris);
       const porthole = () => mergeAll([new THREE.TorusGeometry(0.16, 0.04, 8, 20), new THREE.CircleGeometry(0.13, 16)]);
-      const brassM = new THREE.MeshStandardMaterial({ color: 0xd8a040, metalness: 1, roughness: 0.3, emissive: 0x6a4010, emissiveIntensity: 1.8 });
+      const brassM = new THREE.MeshStandardMaterial({ color: 0xd8a040, metalness: 1, roughness: 0.3, emissive: 0x6a4010, emissiveIntensity: 0.6 });
       for (let i = 0; i < count; i++) { const [x, z] = i < 4 ? ring(4, 18) : ring(30, 120); const p = i < 4 ? place(wx + x, wz + z) : place(x, z); p.y += 0.12; this.addItem(mat, p, 0.2, brassM, porthole()); }
     } else if (mat === 'silica') {
       // glass sponge reef on a seamount: instanced Venus' flower baskets
-      const lt = latticeTex(), sm = new THREE.MeshStandardMaterial({ color: 0xd0f4ff, alphaMap: lt, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.15, metalness: 0, emissive: 0x1a5060, emissiveIntensity: 0.6, transparent: false });
+      const lt = latticeTex(), sm = new THREE.MeshStandardMaterial({ color: 0xd0f4ff, alphaMap: lt, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.15, metalness: 0, emissive: 0x1a5060, emissiveIntensity: 0.25, transparent: false });
       const n = 220, sp = new THREE.InstancedMesh(spongeGeo(), sm, n), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3();
       for (let i = 0; i < n; i++) { const [x, z] = ring(0, 150), s = rnd(0.5, 1.8); M.compose(place(x, z), Q.setFromEuler(new THREE.Euler(rnd(-0.15, 0.15), rnd(0, TAU), rnd(-0.15, 0.15))), S.set(s, s * rnd(1.2, 2.2), s)); sp.setMatrixAt(i, M); }
       G.add(sp);
-      const glassM = new THREE.MeshPhysicalMaterial({ color: 0xc0f8ff, emissive: 0x60e0ff, emissiveIntensity: 3, roughness: 0.05, transmission: 0.6, thickness: 0.2, alphaMap: lt, alphaTest: 0.5, side: THREE.DoubleSide });
+      const glassM = new THREE.MeshPhysicalMaterial({ color: 0xc0f8ff, emissive: 0x60e0ff, emissiveIntensity: 0.7, roughness: 0.05, transparent: true, opacity: 0.85, alphaMap: lt, alphaTest: 0.5, side: THREE.DoubleSide });
       for (let i = 0; i < count; i++) { const [x, z] = ring(12, 130); const g = spongeGeo(); g.scale(0.5, 0.8, 0.5); this.addItem(mat, place(x, z), 0.4, glassM, g); }
     } else if (mat === 'amber') {
       // ambergris floats near the surface: waxy grey lumps
-      const am = new THREE.MeshStandardMaterial({ color: 0xbcae90, roughness: 0.8, emissive: 0x8a7a50, emissiveIntensity: 1.6 });
+      const am = new THREE.MeshStandardMaterial({ color: 0xbcae90, roughness: 0.8, emissive: 0x8a7a50, emissiveIntensity: 0.5 });
       for (let i = 0; i < count; i++) { const [x, z] = ring(15, 140); const g = rockGeo(i); g.scale(0.25, 0.3, 0.3); this.addItem(mat, new THREE.Vector3(x, (lv.surface ?? 0) - rnd(0.6, 8), z), 0.3, am, g); }
     } else if (mat === 'kelp') {
-      const km = new THREE.MeshStandardMaterial({ color: 0xc8f060, emissive: 0x88c020, emissiveIntensity: 2.2, roughness: 0.5, side: THREE.DoubleSide });
+      const km = new THREE.MeshStandardMaterial({ color: 0xc8f060, emissive: 0x88c020, emissiveIntensity: 0.6, roughness: 0.5, side: THREE.DoubleSide });
       for (let i = 0; i < count; i++) { const k = pick(this.kelpPts || [[0, 0]]); const x = k[0] + rnd(-0.6, 0.6), z = k[1] + rnd(-0.6, 0.6); const g = new THREE.TorusKnotGeometry(0.18, 0.05, 40, 6, 2, 3); this.addItem(mat, place(x, z).add(new THREE.Vector3(0, rnd(1, 12), 0)), 0.3, km, g); }
     }
   }
@@ -344,10 +344,10 @@ export class World {
     let obj;
     if (geo === 'clam') {
       obj = new THREE.Group(); const c = new THREE.Mesh(clamGeo(), new THREE.MeshStandardMaterial({ color: 0xe8e0d0, roughness: 0.35 })); c.scale.setScalar(0.25); c.rotation.z = 0.3; obj.add(c);
-      const pearl = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), new THREE.MeshPhysicalMaterial({ color: 0xf4f8ff, emissive: 0xbfd8ff, emissiveIntensity: 2.5, roughness: 0.1, iridescence: 1, clearcoat: 1 })); pearl.position.y = 0.05; obj.add(pearl);
+      const pearl = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), new THREE.MeshPhysicalMaterial({ color: 0xf4f8ff, emissive: 0xbfd8ff, emissiveIntensity: 0.7, roughness: 0.1, iridescence: 1, clearcoat: 1 })); pearl.position.y = 0.05; obj.add(pearl);
     } else obj = new THREE.Mesh(geo, mat);
     obj.position.copy(pos); obj.rotation.y = rnd(0, TAU);
-    const halo = new THREE.PointLight(MAT[kind].c, 2, 6, 2); halo.position.y = 0.3; obj.add(halo);
+    const halo = new THREE.PointLight(MAT[kind].c, 0.6, 4, 2); halo.position.y = 0.3; obj.add(halo);
     this.group.add(obj); this.items.push({ kind, pos: pos.clone(), r: Math.max(r, 0.3), obj, taken: false, bob: rnd(0, TAU) });
   }
   nearestItem(p) { let best = null, bd = 1e9; for (const it of this.items) { if (it.taken) continue; const d = it.pos.distanceTo(p); if (d < bd) { bd = d; best = it; } } return best ? { it: best, d: bd } : null; }
@@ -359,6 +359,6 @@ export class World {
     for (const r of this.reflectors) r.material.uniforms.uTime.value = t;
     if (this.dir) { this.dir.target.position.set(cam.position.x, cam.position.y - 10, cam.position.z); this.dir.position.copy(this.dir.target.position).addScaledVector(this.sunDir, 60); }
     if (this.smoker && this.fx) { this.smoker.t -= dt; if (this.smoker.t <= 0) { this.smoker.t = 0.06; this.fx.burst(this.smoker.pos, 2, 0x0e0c0a, 0.4, 0.6, 9, 0.35, new THREE.Vector3(0, 1.1, 0)); } }
-    for (const it of this.items) if (!it.taken) { it.obj.rotation.y += dt * 0.4; if (this.lv.mat === 'amber') it.obj.position.y = it.pos.y + Math.sin(t * 0.8 + it.bob) * 0.15; }
+    for (const it of this.items) if (!it.taken && !it.carry) { it.obj.rotation.y += dt * 0.4; if (this.lv.mat === 'amber') it.obj.position.y = it.pos.y + Math.sin(t * 0.8 + it.bob) * 0.15; }
   }
 }

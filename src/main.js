@@ -14,7 +14,7 @@ const V = () => new THREE.Vector3();
 
 /* ---------- save ---------- */
 const SKEY = 'colossal-chaos-3d';
-const save = { reached: 0, won: 0, ceph: 0, quality: (navigator.hardwareConcurrency || 8) <= 4 ? 1 : 2 };
+const save = { reached: 0, won: 0, ceph: 0, quality: matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency || 8) <= 4 ? 1 : 2 };
 try { Object.assign(save, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) {}
 const persist = () => { try { localStorage.setItem(SKEY, JSON.stringify(save)); } catch (e) {} };
 const cephOpen = i => i === 0 || (i < 5 ? save.reached >= i : save.won > 0);
@@ -79,14 +79,22 @@ const reach = () => (isLand() ? LAND_L * 0.75 : G.L * 1.0 * st().reach);
 function toast(msg, s = 2.6) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), s * 1000); }
 
 function applyQuality() {
-  const pr = Math.min(devicePixelRatio || 1, save.quality > 1 ? 1.5 : 1);
+  const pr = Math.min(devicePixelRatio || 1, save.quality > 1 ? 1.25 : 0.9) * dyn.scale;
   renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); post.setSize(innerWidth, innerHeight, pr);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  post.vol.uniforms.uSteps.value = save.quality > 1 ? 28 : 14;
-  renderer.shadowMap.enabled = save.quality > 1 || isLand();
+  post.vol.uniforms.uSteps.value = save.quality > 1 ? 18 : 10;
+  renderer.shadowMap.enabled = isLand();
   $('qBtn').textContent = 'Quality: ' + (save.quality > 1 ? 'High' : 'Low');
 }
 addEventListener('resize', applyQuality);
+// Dynamic resolution: watch the frame rate and trade sharpness for smoothness, automatically.
+const dyn = { scale: 1, acc: 0, n: 0 };
+function governor(rawDt) {
+  dyn.acc += rawDt; dyn.n++; if (dyn.acc < 1.5) return;
+  const fps = dyn.n / dyn.acc; dyn.acc = 0; dyn.n = 0; let s = dyn.scale;
+  if (fps < 42 && s > 0.5) s = Math.max(0.5, s * (fps < 25 ? 0.75 : 0.87)); else if (fps > 57 && s < 1) s = Math.min(1, s * 1.08);
+  if (s !== dyn.scale) { dyn.scale = s; applyQuality(); }
+}
 
 /* ---------- levels ---------- */
 function buildLevel(i) {
@@ -106,12 +114,13 @@ function buildLevel(i) {
     post.vol.enabled = true; const u = post.vol.uniforms;
     u.uSun.value = lv.shafts; u.uSunDir.value.copy(world.sunDir); u.uSunCol.value.copy(world.lightCol).multiplyScalar(1.6 + lv.sun);
     u.uSigma.value = 1.55 / lv.vis * 0.55; u.uMaxD.value = lv.vis * 1.3; u.uLamp.value = lv.sun < 0.3 ? 1.6 * G.ceph.lamp : 0; u.uLampCol.value.set(G.ceph.glow);
-    post.bloom.strength = lv.sun < 0.3 ? 1.1 : 0.6; post.bloom.threshold = lv.sun < 0.3 ? 0.55 : 0.85; post.bloom.radius = 0.6;
+    post.bloom.strength = lv.sun < 0.3 ? 0.6 : 0.4; post.bloom.threshold = lv.sun < 0.3 ? 0.8 : 0.95; post.bloom.radius = 0.45;
     renderer.toneMappingExposure = lv.sun < 0.3 ? 1.0 : 1.05;
     post.g.uWarp.value = 1; post.g.uAber.value = 0.012; post.g.uVig.value = 1.05; camera.fov = 72; camera.far = lv.vis * 4;
   }
   post.setGrade(lv.grade); if (!lv.land) post.g.uSat.value *= lv.sun < 0.3 ? 0.3 : 0.75; camera.updateProjectionMatrix();
   player.setCeph(G.ceph); applyQuality();
+  player.view = save.view || 'chase'; $('viewBtn').textContent = player.view === 'chase' ? 'Eyes' : 'Body'; player.floorFn = lv.land ? groundAt : (x, z) => world.floorAt(x, z);
   G.ready = false; const done = () => { G.ready = true; const b = document.querySelector('#msgCard .btn'); if (b && b.dataset.wait) { b.disabled = false; b.textContent = b.dataset.wait; } $('loading').classList.add('done'); };
   (renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve()).then(done, done);
 }
@@ -122,7 +131,7 @@ function startLevel(i, keepL) {
   player.strike = player.hold = player.grip = null; setSpeed(G.spd ?? 1);
   buildLevel(i);
   G.whaleT = LV[i].whale ? rnd(LV[i].whale[1], LV[i].whale[2]) * 1.6 : 1e9;
-  if (!isLand()) for (let k = 0; k < 7; k++) spawnPrey(rnd(2 + G.L, G.lv.vis * 0.7));
+  if (!isLand()) for (let k = 0; k < 14; k++) spawnPrey(rnd(2 + G.L * 2, G.lv.vis * 0.6));
   setSong(i, isLand());
   save.reached = Math.max(save.reached, i); persist();
   const lv = G.lv;
@@ -202,7 +211,7 @@ function thrash() {
   const g = G.grip || G.hook; if (!g) return;
   const foeLen = g.a ? g.a.len : 1.8;
   g.p += clamp(8 * st().str * Math.sqrt(G.L / foeLen), 2.5, 14); G.shake = Math.min(1.5, G.shake + 0.4); sfxs.thrash();
-  if (g.a && !isLand() && G.lv.bio > 0) glow.burst(g.a.pos, 6, 0x2a8cff, g.a.len * 0.8, g.a.len * 0.05, 1.2, 0);
+  if (g.a && !isLand() && G.lv.bio > 0) glow.burst(g.a.pos, 4, 0x103870, g.a.len * 0.8, g.a.len * 0.05, 1.2, 0);
   if (g.a && !isLand()) fx.burst(g.a.pos, 2, G.lv.floor != null && world.depthM > 30 ? 0x0a2a14 : 0x5a0808, G.L * 0.2, G.L * 0.08, 2);
 }
 function screenRay(x, y) { return V().set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1, 0.5).unproject(camera).sub(camera.position).normalize(); }
@@ -210,7 +219,7 @@ function tapAt(x, y) {
   if (G.state !== 'play') return;
   if (G.grip || G.hook) return thrash();
   if (G.hold || G.strike || G.sip) return;
-  const dir = screenRay(x, y), R = reach(), o = camera.position;
+  const dir = screenRay(x, y), o = camera.position, R = reach() + o.distanceTo(player.pos);
   if (isLand()) {
     const gl = land.pickGlass(o, dir, R); if (gl && Math.abs(player.pos.z - BAR_Z) < 4) { G.sip = { g: gl, t: 0 }; sfxs.slurp(); return; }
     const f = land.pickFood(o, dir, R); if (f) { G.strike = { pt: f.pos.clone().add(V(0, f.len * 0.3, 0)), e: 0, food: f }; sfxs.strike(); return; }
@@ -223,13 +232,13 @@ function tapAt(x, y) {
 }
 // Best thing to grab in front of you: materials first, then food, then foes. Generous cone.
 function bestTarget(range = 1) {
-  const o = camera.position, f = V().set(0, 0, -1).applyQuaternion(camera.quaternion), R = reach() * range;
+  const o = player.pos, f = V().set(0, 0, -1).applyQuaternion(camera.quaternion), R = reach() * range;
   if (isLand()) {
     if (Math.abs(player.pos.z - BAR_Z) < 4) { const gl = land.glasses.find(g => !g.done); if (gl) return { glass: gl, pos: gl.obj.getWorldPosition(V()), d: 1, inR: true }; }
     let best = null, bs = 1e9; for (const fd of land.food) { if (fd.held) continue; const v = V().subVectors(fd.pos, o), d = v.length(), c = v.dot(f) / d; if (d < R + 0.6 && c > 0.72) { const s = (1 - c) * 3 + d / R; if (s < bs) { bs = s; best = fd; } } }
     return best && { food: best, pos: best.pos, d: best.pos.distanceTo(o), inR: best.pos.distanceTo(o) < reach() + 0.6 };
   }
-  for (const it of world.items) { if (it.taken) continue; const v = V().subVectors(it.pos, o), d = v.length(); if (d < R * 1.6 + it.r && v.dot(f) / d > 0.78) return { item: it, pos: it.pos, d, inR: d < reach() * 1.6 + it.r }; }
+  for (const it of world.items) { if (it.taken || it.carry) continue; const v = V().subVectors(it.pos, o), d = v.length(); if (d < R * 1.6 + it.r && v.dot(f) / d > 0.78) return { item: it, pos: it.pos, d, inR: d < reach() * 1.6 + it.r }; }
   let best = null, bs = 1e9;
   for (const a of fauna.agents) {
     if (a.held) continue; const v = V().subVectors(a.pos, o), d = v.length(), c = v.dot(f) / d; if (d > R + a.len * 0.5 || c < 0.8) continue;
@@ -240,10 +249,19 @@ function bestTarget(range = 1) {
 function grab() {
   if (G.state !== 'play') return; if (G.grip || G.hook) return thrash(); if (G.hold || G.strike || G.sip) return;
   const t = bestTarget(1);
-  if (!t || !t.inR) { const far = bestTarget(3.5); toast(far ? 'Get closer' : 'Nothing in reach', 0.9); G.strike = { pt: V().copy(camera.position).addScaledVector(player.fwd, reach()), e: 0 }; sfxs.strike(); return; }
+  if (!t || !t.inR) { const far = bestTarget(3.5); toast(far ? 'Get closer' : 'Nothing in reach', 0.9); G.strike = { pt: V().copy(player.pos).addScaledVector(player.fwd, reach()), e: 0 }; sfxs.strike(); return; }
   if (t.glass) { G.sip = { g: t.glass, t: 0 }; sfxs.slurp(); return; }
   G.strike = { pt: t.pos.clone(), e: 0, a: t.a, item: t.item, food: t.food }; sfxs.strike();
 }
+// Collecting a material: your arms bring it in front of your eyes, it glows, then it's stowed.
+function carryItem(it) { it.carry = true; G.hold = { item: it, t: 0, dur: 1.4 }; player.hold = { pt: it.obj.position, r: Math.max(it.r, 0.05) * 1.5 }; sfxs.grab(); }
+function stowItem(it) {
+  const lv = G.lv; world.take(it); G.mats++; sfxs.collect();
+  popup(`<b>${MAT[lv.mat].n}</b>${G.mats} of ${lv.need}${G.mats >= lv.need ? ' · ' + lv.part + ' ready' : ''}`);
+  glow.burst(it.obj.position, 16, new THREE.Color(MAT[lv.mat].c).multiplyScalar(0.35), Math.max(it.r, 0.1) * 3, Math.max(it.r, 0.05) * 0.4, 1.2, 0);
+  if (G.mats >= lv.need && G.L < lv.target && !G.matToast) { G.matToast = true; toast(`All ${MAT[lv.mat].pl.toLowerCase()} found. Now grow to ${fmtL(lv.target)}.`, 3.5); }
+}
+function popup(html) { const p = $('popup'); p.innerHTML = html; p.classList.remove('on'); void p.offsetWidth; p.classList.add('on'); }
 function edible(a) { return !a.pred && !a.sp.fight && a.len <= G.L * 0.85; }
 function bitten(a, k) {
   if (G.state !== 'play') return;
@@ -280,6 +298,7 @@ function grow(len, val = 1) {
   G.L = Math.min(G.L * (1 + g), lv.target * 1.8); player.L = G.L; G.hp = Math.min(100, G.hp + 6 + 20 * g);
   if (!G.bigToast && G.L >= lv.target) { G.bigToast = true; toast(G.mats >= lv.need ? 'Big enough. Everything is ready.' : `Big enough! Now find the ${MAT[lv.mat].pl.toLowerCase()}.`); }
 }
+function toggleView() { player.view = player.view === 'chase' ? 'fp' : 'chase'; save.view = player.view; persist(); $('viewBtn').textContent = player.view === 'chase' ? 'Eyes' : 'Body'; }
 const SPEEDS = [['Sneak', 0.12], ['Swim', 0.45], ['Sprint', 0.9]];
 function setSpeed(i) { G.spd = i; G.thr = SPEEDS[i][1]; $('spdBtn').textContent = SPEEDS[i][0]; }
 const game = { get wary() { return 0.55 + 0.45 * diffK(); }, bitten, startGrapple, get inkT() { return G.inkT; }, get state() { return G.state; }, get grip() { return G.grip || G.hook; }, landHooked, landHit };
@@ -294,8 +313,8 @@ function upkeep(dt) {
   const lv = G.lv;
   G.spawnT -= dt;
   if (G.spawnT <= 0) {
-    G.spawnT = 0.8; const prey = fauna.agents.filter(a => !a.pred && !a.boat), food = prey.filter(edible).length;
-    if (prey.length < 60 || food < 10) spawnPrey();
+    G.spawnT = 0.35; const prey = fauna.agents.filter(a => !a.pred && !a.boat), food = prey.filter(edible).length;
+    if (prey.length < 90 || food < 30) spawnPrey(food < 15 ? rnd(G.L * 3, lv.vis * 0.6) : undefined);
   }
   G.danger = clamp((G.lvT - CURVE.grace[G.lvI] - 20) / CURVE.ramp[G.lvI], 0, 1.5);
   G.predT -= dt * (0.5 + 2.4 * G.heat) * (1 + 1.2 * G.danger) * diffK();
@@ -310,7 +329,7 @@ function upkeep(dt) {
 function update(dt) {
   G.lvT += dt; G.t += dt;
   if (G.lvI === 0 && !save.tut) { // first dive: a few tips, once
-    const TUT = [[1, 'Left thumb: steer. You always swim where you look.'], [8, 'When the ring turns green, press GRAB to eat.'], [16, 'Gold markers lead to the pearls. Red markers are hunters.'], [24, 'Sneak to stay quiet. Jet and Ink get you out of trouble.']];
+    const TUT = [[1, 'Drag to look around. You swim where you look.'], [8, 'When the ring turns green, press GRAB to eat.'], [16, 'Gold markers lead to the pearls. Red markers are hunters.'], [24, 'Sneak to stay quiet. Jet and Ink get you out of trouble.']];
     G.tutT += dt; if (G.tut < TUT.length && G.tutT > TUT[G.tut][0]) { toast(TUT[G.tut][1], 5); G.tut++; if (G.tut === TUT.length) { save.tut = 1; persist(); } }
   }
   const s = st(), lv = G.lv, land_ = isLand();
@@ -329,7 +348,7 @@ function update(dt) {
     player.strike = { pt: k.pt, e: k.e };
     if (k.e >= 1 && !k.done) {
       k.done = true; const R = reach() * 1.25;
-      if (k.item && !k.item.taken) { world.take(k.item); G.mats++; sfxs.collect(); toast(`${MAT[lv.mat].n} ${G.mats}/${lv.need}`); if (G.mats >= lv.need && G.L < lv.target && !G.matToast) { G.matToast = true; toast(`All ${MAT[lv.mat].pl.toLowerCase()} found. Grow to ${fmtL(lv.target)}.`, 3.5); } }
+      if (k.item && !k.item.taken) carryItem(k.item);
       else if (k.food) { G.hold = { food: k.food, t: 0, dur: 0.8 }; k.food.held = true; player.hold = { pt: k.food.pos, r: 0.2 }; sfxs.grab(); }
       else if (k.a && k.a.pos.distanceTo(player.pos) < R) {
         if (k.a.state === 'bait') hookOnBait(k.a);
@@ -341,13 +360,15 @@ function update(dt) {
   }
   // eating what you hold
   if (G.hold) {
-    const h = G.hold, hp = V().set(0, -0.1 * player.L, -0.3 * player.L - (h.a ? h.a.len * 0.3 : 0.2)).applyMatrix4(player.basis);
+    const h = G.hold, hp = V().set(0, -0.08 * player.L, -0.5 * player.L - (h.a ? h.a.len * 0.35 : h.item ? h.item.r * 2 : 0.2)).applyMatrix4(player.basis);
+    if (h.item) { const o = h.item.obj; o.position.lerp(hp, 1 - Math.exp(-6 * dt)); o.rotation.y += dt * 4; o.scale.setScalar(1 + 0.15 * Math.sin(G.t * 10)); }
     if (h.a) { h.a.pos.lerp(hp, 1 - Math.exp(-8 * dt)); h.a.dir.copy(fwd).negate().applyAxisAngle(V(0, 1, 0), Math.sin(G.t * 9) * 0.4); }
     if (h.food) h.food.pos.lerp(hp, 1 - Math.exp(-8 * dt));
     h.t += dt;
     if (h.t >= h.dur) {
       sfxs.eat();
-      if (h.a) { if (G.lv.bio > 0) glow.burst(h.a.pos, 14, h.a.sp.swim && h.a.sp.swim.glow ? h.a.sp.swim.glow : 0x3a9cff, h.a.len * 0.6, h.a.len * 0.06, 1.5, 0); grow(h.a.len, h.big ? 1.2 : 1); fx.burst(h.a.pos, 10, world.depthM > 30 ? 0x0a2a14 : 0x5a0a0a, G.L * 0.15, h.a.len * 0.2, 2); fauna.remove(h.a); }
+      if (h.a) { if (G.lv.bio > 0) glow.burst(h.a.pos, 10, 0x184a90, h.a.len * 0.6, h.a.len * 0.06, 1.5, 0); grow(h.a.len, h.big ? 1.2 : 1); fx.burst(h.a.pos, 10, world.depthM > 30 ? 0x0a2a14 : 0x5a0a0a, G.L * 0.15, h.a.len * 0.2, 2); fauna.remove(h.a); }
+      if (h.item) stowItem(h.item);
       if (h.food) { G.hp = Math.min(100, G.hp + 8 * h.food.f.val); G.water = Math.min(100, G.water + (h.food.kind === 'crab' ? 12 : 4)); land.food.splice(land.food.indexOf(h.food), 1); }
       G.hold = null; player.hold = null;
     }
@@ -355,7 +376,7 @@ function update(dt) {
   // grapple
   if (G.grip) {
     const g = G.grip, a = g.a; g.t += dt;
-    const pt = V().copy(player.pos).addScaledVector(fwd, a.len * 0.4 + G.L * 0.25).addScaledVector(V(0, 1, 0), -G.L * 0.05);
+    const pt = V().copy(player.pos).addScaledVector(fwd, a.len * 0.45 + G.L * 0.5).addScaledVector(V(0, 1, 0), -G.L * 0.05);
     a.pos.lerp(pt, 1 - Math.exp(-5 * dt)); a.dir.copy(fwd).negate().applyAxisAngle(V(0, 1, 0), Math.sin(G.t * 7) * 0.6).normalize(); a.beat = 3;
     player.grip.pt = a.pos;
     const ratio = Math.sqrt(a.len / G.L), venom = G.ceph.venom ? Math.max(0.25, 1 - g.t / 10) : 1;
@@ -401,7 +422,7 @@ function updateSea(dt, fwd) {
   upkeep(dt);
   fauna.update(dt, G.t, player, clamp(G.heat, 0, 1.5), game);
   // touch to pick up materials too
-  for (const it of world.items) if (!it.taken && it.pos.distanceTo(player.pos) < L * 0.35 + it.r) { world.take(it); G.mats++; sfxs.collect(); toast(`${MAT[lv.mat].n} ${G.mats}/${lv.need}`); }
+  if (!G.hold && !G.strike) for (const it of world.items) if (!it.taken && !it.carry && it.pos.distanceTo(player.pos) < L * 0.35 + it.r) { carryItem(it); break; }
   setMotion(player.vel.length() / Math.max(L, 0.3));
   if (fauna.agents.some(a => a.id === 'whale' && a.pos.distanceTo(player.pos) < lv.vis * 1.5) && Math.random() < dt * 0.5) sfxs.click();
 }
@@ -424,30 +445,25 @@ function updateLand(dt, fwd) {
 }
 
 /* ---------- input ----------
-   Touch: left thumb is a joystick (steer); right side drags to look and taps to strike.
+   Touch: drag anywhere to look and steer (you swim where you look); tap to strike what you tapped.
    Mouse: drag anywhere to look, click to strike. Buttons: Grab, Jet, Ink, speed. */
-const pts = new Map(); let stick = null, lastInput = 0;
+const pts = new Map(); let lastInput = 0;
 canvas.addEventListener('pointerdown', e => {
   initAudio(); try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
   lastInput = performance.now();
-  if (e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.45 && !stick && G.state === 'play') {
-    stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 }; const s = $('stick'); s.style.display = 'block'; s.style.left = e.clientX + 'px'; s.style.top = e.clientY + 'px'; $('stickHint').style.display = 'none'; return;
-  }
   pts.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moved: false });
 });
 canvas.addEventListener('pointermove', e => {
-  if (stick && e.pointerId === stick.id) { let dx = e.clientX - stick.ox, dy = e.clientY - stick.oy; const l = Math.hypot(dx, dy), m = 55; if (l > m) { dx *= m / l; dy *= m / l; } stick.x = dx / m; stick.y = dy / m; $('stick').firstChild.style.transform = `translate(${dx}px,${dy}px)`; lastInput = performance.now(); return; }
   const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
   if (Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 9) p.moved = true;
   if (p.moved && (G.state === 'play' || G.state === 'menu')) { const k = 0.005 * (camera.fov / 72); G.tyaw -= dx * k; G.tpitch -= dy * k; lastInput = performance.now(); }
 });
 const up = e => {
-  if (stick && e.pointerId === stick.id) { stick = null; $('stick').style.display = 'none'; $('stick').firstChild.style.transform = ''; return; }
   const p = pts.get(e.pointerId); pts.delete(e.pointerId); if (!p || p.moved || performance.now() - p.t > 350) return;
   tapAt(e.clientX, e.clientY);
 };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-for (const [id, fn] of [['grabBtn', grab], ['jetBtn', jet], ['inkBtn', ink], ['spdBtn', () => setSpeed((G.spd + 1) % 3)]]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); initAudio(); fn(); });
+for (const [id, fn] of [['viewBtn', toggleView], ['grabBtn', grab], ['jetBtn', jet], ['inkBtn', ink], ['spdBtn', () => setSpeed((G.spd + 1) % 3)]]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); initAudio(); fn(); });
 const keys = {};
 addEventListener('keydown', e => {
   if (keys[e.code]) return; keys[e.code] = true;
@@ -455,12 +471,13 @@ addEventListener('keydown', e => {
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') jet();
   if (e.code === 'KeyE' || e.code === 'KeyQ') ink();
   if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') setSpeed(+e.code.slice(-1) - 1);
+  if (e.code === 'KeyV') toggleView();
   if (e.code === 'Escape') $('pauseBtn').onclick();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
-// Steering: stick and keys turn at a steady rate; letting go levels you out and gently helps aim.
+// Steering: keys turn at a steady rate; letting go levels you out and gently helps aim.
 function keyLook(dt) {
-  let sx = stick ? stick.x : 0, sy = stick ? stick.y : 0;
+  let sx = 0, sy = 0;
   if (keys.ArrowLeft || keys.KeyA) sx -= 1; if (keys.ArrowRight || keys.KeyD) sx += 1;
   if (keys.ArrowUp || keys.KeyW) sy -= 1; if (keys.ArrowDown || keys.KeyS) sy += 1;
   const busy = sx || sy || pts.size; if (busy) lastInput = performance.now();
@@ -470,7 +487,7 @@ function keyLook(dt) {
   if (G.state === 'play' && !G.grip && !G.hook && idle > 0.4) {
     const t = bestTarget(3); // aim assist: drift toward food or the material you need
     if (t && (t.item || t.food || t.glass || (t.a && (edible(t.a) || t.a.state === 'bait')))) {
-      const d = V().subVectors(t.pos, camera.position).normalize(), ty = Math.atan2(-d.x, -d.z), tp = Math.asin(clamp(d.y, -1, 1));
+      const d = V().subVectors(t.pos, player.pos).normalize(), ty = Math.atan2(-d.x, -d.z), tp = Math.asin(clamp(d.y, -1, 1));
       let dy = ty - G.tyaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); G.tyaw += clamp(dy, -1, 1) * Math.min(1, dt * 1.2); G.tpitch += (tp - G.tpitch) * Math.min(1, dt * 1.2);
     } else if (idle > 1.2) G.tpitch = damp(G.tpitch, isLand() ? -0.32 : 0, 0.6, dt);
   }
@@ -494,14 +511,14 @@ function place(m, p, label, cls) {
 }
 let hudT = 0;
 function hud(dt) {
-  hudT -= dt; const lv = G.lv, land_ = isLand();
+  const lv = G.lv, land_ = isLand();
   $('lvl').innerHTML = `${lv.name}<small>${lv.depth} · ${G.ceph.name}</small>`;
   $('hpb').style.width = clamp(G.hp, 0, 100) + '%'; $('enb').style.width = clamp(G.en, 0, 100) + '%';
   $('wtw').style.display = land_ ? 'block' : 'none'; $('wtb').style.width = G.water + '%';
   $('gSize').textContent = land_ ? `Piña coladas ${G.drunk}/3` : `Size ${fmtL(G.L)} / ${fmtL(lv.target)}`; $('gSize').classList.toggle('ok', land_ ? G.drunk >= 3 : G.L >= lv.target);
   $('gMat').textContent = land_ ? `Bar ${Math.max(0, Math.round(player.pos.z - BAR_Z))} m` : `${MAT[lv.mat].pl} ${G.mats}/${lv.need}`; $('gMat').classList.toggle('ok', !land_ && G.mats >= lv.need);
   $('nzb').style.width = clamp(G.heat / 1.2, 0, 1) * 100 + '%'; $('dgb').style.width = clamp(G.danger / 1.2, 0, 1) * 100 + '%';
-  $('inkBtn').style.display = land_ ? 'none' : 'block'; $('jetBtn').textContent = land_ ? 'Lunge' : 'Jet'; $('stickHint').style.display = stick ? 'none' : 'flex';
+  $('inkBtn').style.display = land_ ? 'none' : 'block'; $('jetBtn').textContent = land_ ? 'Lunge' : 'Jet';
   const g = G.grip || G.hook; $('struggle').style.display = g ? 'block' : 'none'; if (g) $('stb').style.width = clamp(g.p, 0, 100) + '%';
   // what is in the reticle (the same target Grab will take)
   let label = '', cls = '';
@@ -532,15 +549,16 @@ function hud(dt) {
 let last = performance.now(), t = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  if (G.state === 'play' || G.state === 'menu') governor(Math.min(0.25, (now - last) / 1000));
   const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
-  if (G.state === 'play') { update(dt); hud(dt); }
+  if (G.state === 'play') { update(dt); hudT -= dt; if (hudT <= 0) { hudT = 0.05; hud(dt); } }
   else if (G.state === 'menu') { G.tyaw += dt * 0.05; player.yaw = damp(player.yaw, G.tyaw, 3, dt); player.pitch = damp(player.pitch, G.tpitch, 3, dt); player.look(); player.pos.addScaledVector(player.fwd, dt * 0.15); fauna.update(dt, t, player, 0.1, { ...game, get state() { return 'menu'; } }); if (Math.random() < dt) upkeepMenu(); }
   else if (G.state === 'dead') { G.hurt = Math.min(1, G.hurt + dt); }
   player.setCamera(G.shake, isLand());
   player.updateArms(dt, t, isLand() ? null : world);
   if (!isLand()) { world.update(dt, t, camera, player.vel.length() / Math.max(G.L, 0.3) * 0.6 + (G.jetT > 0 ? 1 : 0), G.L); const u = post.vol.uniforms; u.uLampDir.value.set(0, -0.1, -1).applyQuaternion(player.quat).normalize(); u.uLampRange.value = 4 + G.L * 3; if (G.lv.surface == null) u.uSurf.value = player.pos.y + 25; else u.uSurf.value = G.lv.surface; }
   const lv = G.lv, deep = !lv.land && lv.sun < 0.3;
-  player.lamp.intensity = deep ? 14 * (1 + G.L * 2) * G.ceph.lamp : 0; player.lamp.distance = (lv.vis || 30) * 1.3; player.fill.intensity = (deep ? 0.06 : 0.015) * Math.max(player.L, 0.3) ** 2 * 10;
+  player.lamp.intensity = deep ? 7 * (1 + G.L * 2) * G.ceph.lamp : 0; player.lamp.distance = (lv.vis || 30) * 1.3; player.fill.intensity = (deep ? (player.view === 'chase' ? 0.012 : 0.03) : 0.008) * Math.max(player.L, 0.3) ** 2 * 10;
   fx.update(dt); glow.update(dt);
   world.lamp = deep && G.ceph.lamp > 0 ? { dir: post.vol.uniforms.uLampDir.value, col: new THREE.Color(G.ceph.glow).multiplyScalar(1.4), r: 3 + G.L * 2.5 } : null;
   const gu = post.g; gu.uHurt.value = G.hurt; gu.uInk.value = clamp((G.inkT - 3.5) / 1.5, 0, 1) * 0.85; gu.uDry.value = isLand() ? clamp(1 - G.water / 35, 0, 1) : 0;
