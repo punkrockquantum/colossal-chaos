@@ -22,19 +22,24 @@ After that, every push to `main` redeploys.
 
 | Input | Action |
 | --- | --- |
-| Drag | Look around. You swim where you look. Big bodies turn slowly |
-| Tap | Shoot your tentacles at what you tapped. Smaller prey is eaten; anything big, or any hunter, starts a grapple |
-| Tap fast (grappling or hooked) | Thrash to win the fight or tear free |
-| Double tap / **Jet** | Jet forward. Fast but loud. On land: lunge, which knocks fishermen flat |
-| Speed slider | Quiet and slow at the bottom, fast and noisy at the top |
+| Left thumb (joystick) | Steer. You always swim where you look. Let go and you level out |
+| Right side: drag / tap | Look around precisely / strike exactly what you tapped |
+| **Grab** | Shoot your tentacles at what's in front of you (aim assist). It glows green when what's in front of you is food or a material in reach, and red for a fight. Smaller prey is eaten; anything big, and any hunter, starts a wrestle |
+| Tap fast (wrestling or hooked) | Thrash to win the fight or tear free |
+| **Jet** | Burst of speed to escape or catch up. Loud. On land: lunge, which knocks fishermen flat |
+| **Sneak / Swim / Sprint** | Slower is quieter, and noise draws hunters |
 | **Ink** | Blind the hunters on your trail; then go quiet to lose them |
-| Keyboard | Mouse drag or arrows to look, W/S speed, Space jet, E ink, F or click to strike, Esc pause |
+| Keyboard | WASD or arrows steer, Space grab, Shift jet, E ink, 1-3 speed, mouse drag to look, Esc pause |
+
+When you aren't steering, your view drifts gently toward nearby food and materials. The first dive shows a few tips.
 
 The reticle names whatever is in front of you, with its real size and whether you can eat it. Gold markers point to the material you need. Red markers show hunters closing in from where you can't see.
 
 ## The game
 
 - **Five sea levels and a beach:** the Abyss (3,000 m), the Midnight Zone, the Twilight Zone, the open Pacific, the California kelp forest, and Santa Monica beach. Each sea level asks you to grow to a target size and gather a material for your land suit: pearls from vent clams by a brine pool, brass from a shipwreck, silica from a glass-sponge reef, ambergris floating near the surface, and giant kelp fibre.
+- **Difficulty curve:** the abyss is forgiving: hunters take longer to show up, bite softer, and prey is less wary. Each level gets tougher.
+- **Eyesight:** colossal squid have the largest eyes of any animal, so they see furthest in the dark. How far you see depends on your species' eyes, and you can track hunters on their way in from well beyond sight.
 - **Stealth and time:** noise comes from speed, jets, fighting and size, and it draws sharks, giant squid and sperm whales. The longer you take on a level, the more hunters find you anyway.
 - **Real animals at real sizes:** lanternfish, hatchetfish, anglerfish, viperfish, grenadiers, Atolla and moon jellies, oarfish hanging vertically, hake, sardine and anchovy bait balls, mackerel, bluefin tuna, ocean sunfish, garibaldi, sheephead, rockfish and California sea lions. The hunters are Pacific sleeper, blue, great white and sevengill sharks, giant squid, and sperm whales, which you hear clicking before you see them. Sperm whales ignore you until you're big enough to be worth eating.
 - **Fishing boats** in the kelp forest trail live bait on lines. Strike the bait and you're hooked and reeled toward the surface. Tear free and the thrashing brings hunters.
@@ -65,9 +70,10 @@ three.js r188 (vendored in `vendor/three`, MIT licence), WebGL 2, no build step.
 ```sh
 npm start        # python3 -m http.server 8000, then open http://localhost:8000
 npm test         # headless Playwright run through every level and the core loop
+npm run build    # bundle and minify into _site/ (what GitHub Pages serves)
 ```
 
-ES modules need a web server; opening `index.html` from disk won't work.
+ES modules need a web server; opening `index.html` from disk won't work. Locally the game runs straight from `src/` with no build. The deploy bundles everything into one minified, cache-busted `game-<sha>.js` (about 200 KB gzipped instead of 2 MB of raw modules) and compiles shaders in parallel behind the level card.
 
 ## Code layout
 

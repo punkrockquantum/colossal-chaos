@@ -159,7 +159,7 @@ export function swimMaterial(opts, swim) {
       float tt = uTime * uFreq * sp + ph;
       if (uMode < 0.5) {
         float b = clamp((0.5 - position.z) / 0.95, 0.0, 1.4);
-        float w = sin(position.z * uK - tt) * uAmp * (0.08 + b * b) * (0.6 + 0.4 * sp);
+        float w = sin(position.z * uK + tt) * uAmp * (0.08 + b * b) * (0.6 + 0.4 * sp);
         if (uAxis < 0.5) transformed.x += w; else transformed.y += w;
       } else {
         float p = sin(tt);

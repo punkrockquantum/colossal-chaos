@@ -23,12 +23,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Assemble site
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build site (bundle and minify)
         run: |
-          mkdir _site
-          cp -r index.html manifest.webmanifest sw.js css src vendor icons _site/
-          sed -i "s/__BUILD__/${GITHUB_SHA::8}/" _site/sw.js
-          touch _site/.nojekyll
+          npm i --no-save esbuild@0.25
+          node tools/build-site.mjs ${GITHUB_SHA::8}
 
       - uses: actions/configure-pages@v5
 

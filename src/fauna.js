@@ -92,7 +92,7 @@ export class Fauna {
       s.v.applyAxisAngle(UP, (Math.random() - 0.5) * dt * 0.6); s.v.y = clamp(s.v.y + (Math.random() - 0.5) * dt * 0.2, -0.3, 0.3); s.v.normalize();
       const sp = SPECIES[s.id], cs = sp.len[1] * (s.flee > 0 ? 5 : 1.1);
       toP.subVectors(s.c, player.pos); const dP = toP.length();
-      if (dP < (s.R + L * 3) * (1 + noise * 1.5)) { s.flee = 1.5; s.v.lerp(toP.normalize(), dt * 3).normalize(); }
+      if (dP < (s.R * 0.5 + L * 1.1) * (0.55 + noise) * game.wary) { s.flee = 1.5; s.v.lerp(toP.normalize(), dt * 3).normalize(); }
       s.flee -= dt; s.c.addScaledVector(s.v, cs * dt);
       const [lo, hi] = this.yBounds(s.c, s.R); if (s.c.y < lo + s.R) s.v.y = Math.abs(s.v.y) + 0.05; if (s.c.y > hi - s.R) s.v.y = -Math.abs(s.v.y) - 0.05; s.c.y = clamp(s.c.y, lo, hi);
     }
@@ -117,7 +117,7 @@ export class Fauna {
         speed = Math.min(len * (s.flee > 0 ? 6 : 2.2), dd * 2 + len * 0.8); des.addScaledVector(s.v, len * 0.5); turn = 5; a.beat = s.flee > 0 ? 2.4 : 1.2;
       } else {
         // solitary: wander, flee if you come close (noise makes them notice you sooner)
-        const fr = (len * 4 + L * 2.5) * (0.5 + noise * 1.6) * (sp.beh === 'drift' || sp.beh === 'drift2' ? 0.4 : 1);
+        const fr = (len * 2 + L * 1.1) * (0.4 + noise * 1.2) * game.wary * (sp.beh === 'drift' || sp.beh === 'drift2' ? 0.4 : 1);
         a.wander.applyAxisAngle(UP, (Math.random() - 0.5) * dt * 1.5); a.wander.y = clamp(a.wander.y + (Math.random() - 0.5) * dt, -0.3, 0.3); a.wander.normalize();
         des.copy(a.wander); speed = len * 0.8; a.beat = 1;
         if (sp.beh === 'drift' || sp.beh === 'drift2') { speed = len * 0.25; des.y += 0.2; }

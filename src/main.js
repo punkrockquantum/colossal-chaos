@@ -71,8 +71,10 @@ const G = window.G = {
 };
 const isLand = () => !!G.lv.land;
 const st = () => G.ceph.st;
-const diffK = () => 1;
-const reach = () => (isLand() ? LAND_L * 0.75 : G.L * 0.78 * st().reach);
+// Difficulty climbs level by level: the abyss is forgiving, the kelp forest is not.
+const CURVE = { k: [0.45, 0.6, 0.75, 0.9, 1.05, 1], grace: [75, 55, 45, 35, 28, 0], ramp: [240, 210, 180, 160, 140, 1], grow: [1.45, 1.3, 1.15, 1.05, 1, 1] };
+const diffK = () => CURVE.k[G.lvI];
+const reach = () => (isLand() ? LAND_L * 0.75 : G.L * 1.0 * st().reach);
 
 function toast(msg, s = 2.6) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), s * 1000); }
 
@@ -88,7 +90,7 @@ addEventListener('resize', applyQuality);
 
 /* ---------- levels ---------- */
 function buildLevel(i) {
-  G.lvI = i; G.lv = LV[i]; const lv = G.lv;
+  G.lvI = i; G.lv = LV[i].land ? LV[i] : { ...LV[i], vis: LV[i].vis * G.ceph.st.eye }; const lv = G.lv;
   fx.burst(V(), 0, 0, 0, 0, 0);
   if (lv.land) {
     world.clear(); land.build(save.quality); fauna.reset(lv, world);
@@ -110,12 +112,14 @@ function buildLevel(i) {
   }
   post.setGrade(lv.grade); if (!lv.land) post.g.uSat.value *= lv.sun < 0.3 ? 0.3 : 0.75; camera.updateProjectionMatrix();
   player.setCeph(G.ceph); applyQuality();
+  G.ready = false; const done = () => { G.ready = true; const b = document.querySelector('#msgCard .btn'); if (b && b.dataset.wait) { b.disabled = false; b.textContent = b.dataset.wait; } $('loading').classList.add('done'); };
+  (renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve()).then(done, done);
 }
 function startLevel(i, keepL) {
   if (!keepL) G.L = startL(i);
-  Object.assign(G, { hp: 100, en: 100, water: 100, mats: 0, lvT: 0, heat: 0, danger: 0, inkT: 0, hurt: 0, shake: 0, jetT: 0, predT: 25, spawnT: 0, grip: null, hold: null, strike: null, hook: null, drunk: 0, sip: null, bigToast: false, matToast: false, boatT: 15 });
+  Object.assign(G, { hp: 100, en: 100, water: 100, mats: 0, lvT: 0, heat: 0, danger: 0, inkT: 0, hurt: 0, shake: 0, jetT: 0, predT: CURVE.grace[i] || 25, tutT: 0, tut: 0, spawnT: 0, grip: null, hold: null, strike: null, hook: null, drunk: 0, sip: null, bigToast: false, matToast: false, boatT: 15 });
   G.whaleT = G.lv.whale ? rnd(G.lv.whale[1], G.lv.whale[2]) * 1.6 : 1e9;
-  player.strike = player.hold = player.grip = null;
+  player.strike = player.hold = player.grip = null; setSpeed(G.spd ?? 1);
   buildLevel(i);
   G.whaleT = LV[i].whale ? rnd(LV[i].whale[1], LV[i].whale[2]) * 1.6 : 1e9;
   if (!isLand()) for (let k = 0; k < 7; k++) spawnPrey(rnd(2 + G.L, G.lv.vis * 0.7));
@@ -156,7 +160,8 @@ const fmtL = L => (L < 1 ? Math.round(L * 100) + ' cm' : L.toFixed(L < 10 ? 1 : 
 /* ---------- cards & menu ---------- */
 function showCard(html, buttons) {
   const c = $('msgCard'); c.innerHTML = html;
-  buttons.forEach(([label, fn], i) => { const b = document.createElement('button'); b.className = 'btn' + (i ? ' alt' : ''); b.type = 'button'; b.textContent = label; b.onclick = () => { initAudio(); fn(); }; c.appendChild(b); });
+  buttons.forEach(([label, fn], i) => { const b = document.createElement('button'); b.className = 'btn' + (i ? ' alt' : ''); b.type = 'button'; b.textContent = label;
+    if (!i && G.ready === false && /Begin|Rise/.test(label)) { b.disabled = true; b.dataset.wait = label; b.textContent = 'Loading…'; } b.onclick = () => { initAudio(); fn(); }; c.appendChild(b); });
   $('msg').classList.add('on'); showHud(false);
 }
 function hideCard() { $('msg').classList.remove('on'); showHud(true); }
@@ -216,6 +221,29 @@ function tapAt(x, y) {
   const a = fauna.pick(o, dir, R);
   G.strike = { pt: a ? a.pos.clone() : V().copy(o).addScaledVector(dir, R), e: 0, a }; sfxs.strike();
 }
+// Best thing to grab in front of you: materials first, then food, then foes. Generous cone.
+function bestTarget(range = 1) {
+  const o = camera.position, f = V().set(0, 0, -1).applyQuaternion(camera.quaternion), R = reach() * range;
+  if (isLand()) {
+    if (Math.abs(player.pos.z - BAR_Z) < 4) { const gl = land.glasses.find(g => !g.done); if (gl) return { glass: gl, pos: gl.obj.getWorldPosition(V()), d: 1, inR: true }; }
+    let best = null, bs = 1e9; for (const fd of land.food) { if (fd.held) continue; const v = V().subVectors(fd.pos, o), d = v.length(), c = v.dot(f) / d; if (d < R + 0.6 && c > 0.72) { const s = (1 - c) * 3 + d / R; if (s < bs) { bs = s; best = fd; } } }
+    return best && { food: best, pos: best.pos, d: best.pos.distanceTo(o), inR: best.pos.distanceTo(o) < reach() + 0.6 };
+  }
+  for (const it of world.items) { if (it.taken) continue; const v = V().subVectors(it.pos, o), d = v.length(); if (d < R * 1.6 + it.r && v.dot(f) / d > 0.78) return { item: it, pos: it.pos, d, inR: d < reach() * 1.6 + it.r }; }
+  let best = null, bs = 1e9;
+  for (const a of fauna.agents) {
+    if (a.held) continue; const v = V().subVectors(a.pos, o), d = v.length(), c = v.dot(f) / d; if (d > R + a.len * 0.5 || c < 0.8) continue;
+    const s = (1 - c) * 4 + d / R + (edible(a) || a.state === 'bait' ? 0 : 0.6); if (s < bs) { bs = s; best = a; }
+  }
+  return best && { a: best, pos: best.pos, d: best.pos.distanceTo(o), inR: best.pos.distanceTo(o) < reach() + best.len * 0.5 };
+}
+function grab() {
+  if (G.state !== 'play') return; if (G.grip || G.hook) return thrash(); if (G.hold || G.strike || G.sip) return;
+  const t = bestTarget(1);
+  if (!t || !t.inR) { const far = bestTarget(3.5); toast(far ? 'Get closer' : 'Nothing in reach', 0.9); G.strike = { pt: V().copy(camera.position).addScaledVector(player.fwd, reach()), e: 0 }; sfxs.strike(); return; }
+  if (t.glass) { G.sip = { g: t.glass, t: 0 }; sfxs.slurp(); return; }
+  G.strike = { pt: t.pos.clone(), e: 0, a: t.a, item: t.item, food: t.food }; sfxs.strike();
+}
 function edible(a) { return !a.pred && !a.sp.fight && a.len <= G.L * 0.85; }
 function bitten(a, k) {
   if (G.state !== 'play') return;
@@ -248,11 +276,13 @@ function landHooked(fi) {
 }
 function landHit(dmg, msg) { G.hp -= dmg / st().armor; G.hurt = 1; G.shake = 1; sfxs.hurt(); toast(msg); if (G.hp <= 0) die('Netted on the beach'); }
 function grow(len, val = 1) {
-  const lv = G.lv, g = 0.16 * Math.pow(Math.min(len / G.L, 1), 1.2) * val * (G.L > lv.target ? 0.3 : 1);
+  const lv = G.lv, g = 0.16 * CURVE.grow[G.lvI] * Math.pow(Math.min(len / G.L, 1), 1.2) * val * (G.L > lv.target ? 0.3 : 1);
   G.L = Math.min(G.L * (1 + g), lv.target * 1.8); player.L = G.L; G.hp = Math.min(100, G.hp + 6 + 20 * g);
   if (!G.bigToast && G.L >= lv.target) { G.bigToast = true; toast(G.mats >= lv.need ? 'Big enough. Everything is ready.' : `Big enough! Now find the ${MAT[lv.mat].pl.toLowerCase()}.`); }
 }
-const game = { bitten, startGrapple, get inkT() { return G.inkT; }, get state() { return G.state; }, get grip() { return G.grip || G.hook; }, landHooked, landHit };
+const SPEEDS = [['Sneak', 0.12], ['Swim', 0.45], ['Sprint', 0.9]];
+function setSpeed(i) { G.spd = i; G.thr = SPEEDS[i][1]; $('spdBtn').textContent = SPEEDS[i][0]; }
+const game = { get wary() { return 0.55 + 0.45 * diffK(); }, bitten, startGrapple, get inkT() { return G.inkT; }, get state() { return G.state; }, get grip() { return G.grip || G.hook; }, landHooked, landHit };
 
 /* ---------- spawning ---------- */
 function spawnPrey(near) {
@@ -267,9 +297,9 @@ function upkeep(dt) {
     G.spawnT = 0.8; const prey = fauna.agents.filter(a => !a.pred && !a.boat), food = prey.filter(edible).length;
     if (prey.length < 60 || food < 10) spawnPrey();
   }
-  G.danger = clamp((G.lvT - 60) / 160, 0, 1.5);
+  G.danger = clamp((G.lvT - CURVE.grace[G.lvI] - 20) / CURVE.ramp[G.lvI], 0, 1.5);
   G.predT -= dt * (0.5 + 2.4 * G.heat) * (1 + 1.2 * G.danger) * diffK();
-  const hunters = fauna.agents.filter(a => a.pred && a.state === 'hunt').length, cap = 1 + (G.danger > 0.9 ? 1 : 0);
+  const hunters = fauna.agents.filter(a => a.pred && a.state === 'hunt').length, cap = 1 + (G.lvI >= 2 && G.danger > 0.9 ? 1 : 0);
   if (G.predT <= 0) { G.predT = rnd(14, 22); if (hunters < cap) { const a = fauna.spawnPredator(player, pick(lv.pred)); if (a && a.len > G.L) toast(`Something big is coming: a ${a.sp.n}.`); } }
   G.whaleT -= dt * (1 + G.danger);
   if (G.whaleT <= 0) { G.whaleT = rnd(lv.whale[1], lv.whale[2]) * 1.5; const w = fauna.spawnPredator(player, 'whale', lv.vis * 1.1); if (w) { sfxs.click(); if (G.L < 1.2) { w.state = 'leave'; toast('Clicking in the dark: a sperm whale passes, too big to care about you.'); } else toast('Sperm whale clicks. It hunts squid like you.'); } }
@@ -279,6 +309,10 @@ function upkeep(dt) {
 /* ---------- per-frame game update ---------- */
 function update(dt) {
   G.lvT += dt; G.t += dt;
+  if (G.lvI === 0 && !save.tut) { // first dive: a few tips, once
+    const TUT = [[1, 'Left thumb: steer. You always swim where you look.'], [8, 'When the ring turns green, press GRAB to eat.'], [16, 'Gold markers lead to the pearls. Red markers are hunters.'], [24, 'Sneak to stay quiet. Jet and Ink get you out of trouble.']];
+    G.tutT += dt; if (G.tut < TUT.length && G.tutT > TUT[G.tut][0]) { toast(TUT[G.tut][1], 5); G.tut++; if (G.tut === TUT.length) { save.tut = 1; persist(); } }
+  }
   const s = st(), lv = G.lv, land_ = isLand();
   // look: big bodies turn slowly
   const turnK = (land_ ? 9 : 10 / (1 + G.L * 0.12)) * s.turn;
@@ -286,7 +320,7 @@ function update(dt) {
   const pyaw = player.yaw; player.yaw = damp(player.yaw, G.tyaw, turnK, dt); player.pitch = damp(player.pitch, G.tpitch, turnK, dt);
   player.roll = damp(player.roll, clamp((player.yaw - pyaw) / dt * -0.08, -0.25, 0.25), 4, dt);
   keyLook(dt);
-  G.en = Math.min(100, G.en + dt * 12); G.jetT -= dt; G.inkT -= dt; G.hurt = Math.max(0, G.hurt - dt * 1.3); G.shake = Math.max(0, G.shake - dt * 2.5);
+  G.en = Math.min(100, G.en + dt * (12 + (4 - Math.min(G.lvI, 4)) * 2)); G.jetT -= dt; G.inkT -= dt; G.hurt = Math.max(0, G.hurt - dt * 1.3); G.shake = Math.max(0, G.shake - dt * 2.5);
   const fwd = player.look();
   if (land_) updateLand(dt, fwd); else updateSea(dt, fwd);
   // strike: tentacles shoot out, then resolve
@@ -389,37 +423,57 @@ function updateLand(dt, fwd) {
   if (Math.random() < dt * 0.15) sfxs.gull(); if (Math.random() < dt * 0.08) sfxs.surf();
 }
 
-/* ---------- input ---------- */
-const pts = new Map(); let lastTap = 0, lastTapX = 0, lastTapY = 0;
-canvas.addEventListener('pointerdown', e => { initAudio(); try { canvas.setPointerCapture(e.pointerId); } catch (_) {} pts.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moved: false }); });
+/* ---------- input ----------
+   Touch: left thumb is a joystick (steer); right side drags to look and taps to strike.
+   Mouse: drag anywhere to look, click to strike. Buttons: Grab, Jet, Ink, speed. */
+const pts = new Map(); let stick = null, lastInput = 0;
+canvas.addEventListener('pointerdown', e => {
+  initAudio(); try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  lastInput = performance.now();
+  if (e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.45 && !stick && G.state === 'play') {
+    stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 }; const s = $('stick'); s.style.display = 'block'; s.style.left = e.clientX + 'px'; s.style.top = e.clientY + 'px'; $('stickHint').style.display = 'none'; return;
+  }
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moved: false });
+});
 canvas.addEventListener('pointermove', e => {
+  if (stick && e.pointerId === stick.id) { let dx = e.clientX - stick.ox, dy = e.clientY - stick.oy; const l = Math.hypot(dx, dy), m = 55; if (l > m) { dx *= m / l; dy *= m / l; } stick.x = dx / m; stick.y = dy / m; $('stick').firstChild.style.transform = `translate(${dx}px,${dy}px)`; lastInput = performance.now(); return; }
   const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
   if (Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 9) p.moved = true;
-  if (p.moved && (G.state === 'play' || G.state === 'menu')) { const k = 0.0055 * (camera.fov / 72) * (innerWidth < innerHeight ? 1.2 : 1); G.tyaw -= dx * k; G.tpitch -= dy * k; }
+  if (p.moved && (G.state === 'play' || G.state === 'menu')) { const k = 0.005 * (camera.fov / 72); G.tyaw -= dx * k; G.tpitch -= dy * k; lastInput = performance.now(); }
 });
 const up = e => {
+  if (stick && e.pointerId === stick.id) { stick = null; $('stick').style.display = 'none'; $('stick').firstChild.style.transform = ''; return; }
   const p = pts.get(e.pointerId); pts.delete(e.pointerId); if (!p || p.moved || performance.now() - p.t > 350) return;
-  const now = performance.now();
-  if (now - lastTap < 320 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 50) { jet(); lastTap = 0; return; }
-  lastTap = now; lastTapX = e.clientX; lastTapY = e.clientY; tapAt(e.clientX, e.clientY);
+  tapAt(e.clientX, e.clientY);
 };
-canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', e => pts.delete(e.pointerId));
-$('thr').addEventListener('input', e => { G.thr = e.target.value / 100; });
-for (const [id, fn] of [['jetBtn', jet], ['inkBtn', ink]]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); initAudio(); fn(); });
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+for (const [id, fn] of [['grabBtn', grab], ['jetBtn', jet], ['inkBtn', ink], ['spdBtn', () => setSpeed((G.spd + 1) % 3)]]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); initAudio(); fn(); });
 const keys = {};
 addEventListener('keydown', e => {
-  keys[e.code] = true;
-  if (e.code === 'Space') { e.preventDefault(); jet(); }
+  if (keys[e.code]) return; keys[e.code] = true;
+  if (e.code === 'Space') { e.preventDefault(); grab(); }
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') jet();
   if (e.code === 'KeyE' || e.code === 'KeyQ') ink();
-  if (e.code === 'KeyF' || e.code === 'Enter') tapAt(innerWidth / 2, innerHeight / 2);
+  if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') setSpeed(+e.code.slice(-1) - 1);
   if (e.code === 'Escape') $('pauseBtn').onclick();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
+// Steering: stick and keys turn at a steady rate; letting go levels you out and gently helps aim.
 function keyLook(dt) {
-  const k = 1.8 * dt;
-  if (keys.ArrowLeft || keys.KeyA) G.tyaw += k; if (keys.ArrowRight || keys.KeyD) G.tyaw -= k;
-  if (keys.ArrowUp) G.tpitch += k; if (keys.ArrowDown) G.tpitch -= k;
-  if (keys.KeyW || keys.KeyS) { G.thr = clamp(G.thr + (keys.KeyW ? 0.8 : -0.8) * dt, 0, 1); $('thr').value = Math.round(G.thr * 100); }
+  let sx = stick ? stick.x : 0, sy = stick ? stick.y : 0;
+  if (keys.ArrowLeft || keys.KeyA) sx -= 1; if (keys.ArrowRight || keys.KeyD) sx += 1;
+  if (keys.ArrowUp || keys.KeyW) sy -= 1; if (keys.ArrowDown || keys.KeyS) sy += 1;
+  const busy = sx || sy || pts.size; if (busy) lastInput = performance.now();
+  const rate = (isLand() ? 1.9 : 1.7 / (1 + G.L * 0.05)) * st().turn;
+  G.tyaw -= sx * Math.abs(sx) ** 0.5 * rate * dt; G.tpitch -= sy * Math.abs(sy) ** 0.5 * rate * 0.8 * dt;
+  const idle = (performance.now() - lastInput) / 1000;
+  if (G.state === 'play' && !G.grip && !G.hook && idle > 0.4) {
+    const t = bestTarget(3); // aim assist: drift toward food or the material you need
+    if (t && (t.item || t.food || t.glass || (t.a && (edible(t.a) || t.a.state === 'bait')))) {
+      const d = V().subVectors(t.pos, camera.position).normalize(), ty = Math.atan2(-d.x, -d.z), tp = Math.asin(clamp(d.y, -1, 1));
+      let dy = ty - G.tyaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); G.tyaw += clamp(dy, -1, 1) * Math.min(1, dt * 1.2); G.tpitch += (tp - G.tpitch) * Math.min(1, dt * 1.2);
+    } else if (idle > 1.2) G.tpitch = damp(G.tpitch, isLand() ? -0.32 : 0, 0.6, dt);
+  }
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play') $('pauseBtn').onclick(); });
 
@@ -447,25 +501,29 @@ function hud(dt) {
   $('gSize').textContent = land_ ? `Piña coladas ${G.drunk}/3` : `Size ${fmtL(G.L)} / ${fmtL(lv.target)}`; $('gSize').classList.toggle('ok', land_ ? G.drunk >= 3 : G.L >= lv.target);
   $('gMat').textContent = land_ ? `Bar ${Math.max(0, Math.round(player.pos.z - BAR_Z))} m` : `${MAT[lv.mat].pl} ${G.mats}/${lv.need}`; $('gMat').classList.toggle('ok', !land_ && G.mats >= lv.need);
   $('nzb').style.width = clamp(G.heat / 1.2, 0, 1) * 100 + '%'; $('dgb').style.width = clamp(G.danger / 1.2, 0, 1) * 100 + '%';
-  $('inkBtn').style.display = land_ ? 'none' : 'block'; $('jetBtn').textContent = land_ ? 'Lunge' : 'Jet';
+  $('inkBtn').style.display = land_ ? 'none' : 'block'; $('jetBtn').textContent = land_ ? 'Lunge' : 'Jet'; $('stickHint').style.display = stick ? 'none' : 'flex';
   const g = G.grip || G.hook; $('struggle').style.display = g ? 'block' : 'none'; if (g) $('stb').style.width = clamp(g.p, 0, 100) + '%';
-  // what is in the reticle
-  const dir = V().set(0, 0, -1).applyQuaternion(camera.quaternion), R = reach(); let label = '', cls = '';
-  if (!land_ && !g) {
-    const a = fauna.pick(camera.position, dir, R * 3.5);
-    if (a) { const inR = a.pos.distanceTo(camera.position) < R + a.len * 0.5; const tag = a.state === 'bait' ? 'Edible' : a.pred ? (a.len > G.L * 2.2 ? 'Hunter · flee' : 'Hunter · grapple') : edible(a) ? 'Edible' : 'Too big · grapple'; label = `<b>${a.sp.n}</b>${fmtL(a.len)} · ${tag}${inR ? '' : ' · out of reach'}`; cls = edible(a) || a.state === 'bait' ? 'on' : 'foe'; }
-  } else if (land_ && !g) {
-    const f = land.pickFood(camera.position, dir, R * 3); if (f) { label = `<b>${f.f.n}</b>Tasty`; cls = 'on'; }
-    if (Math.abs(player.pos.z - BAR_Z) < 5) { label = '<b>Tiki bar</b>Tap a piña colada'; cls = 'on'; }
+  // what is in the reticle (the same target Grab will take)
+  let label = '', cls = '';
+  if (!g) {
+    const tg = bestTarget(3.5);
+    if (tg) {
+      if (tg.a) { const a = tg.a, tag = a.state === 'bait' ? 'Edible' : a.pred ? (a.len > G.L * 2.2 ? 'Hunter · too big, flee' : 'Hunter · wrestle it') : edible(a) ? 'Edible' : 'Too big · wrestle it'; label = `<b>${a.sp.n}</b>${fmtL(a.len)} · ${tag}`; cls = edible(a) || a.state === 'bait' ? 'on' : 'foe'; }
+      else if (tg.item) { label = `<b>${MAT[tg.item.kind].n}</b>Grab it`; cls = 'on'; }
+      else if (tg.food) { label = `<b>${tg.food.f.n}</b>Tasty`; cls = 'on'; }
+      else if (tg.glass) { label = '<b>Piña colada</b>Grab to drink'; cls = 'on'; }
+      if (!tg.inR) { label += ' · get closer'; cls = ''; }
+    }
   }
   $('tgt').innerHTML = label; $('tgt').style.display = label ? 'block' : 'none'; $('reticle').className = cls;
+  $('grabBtn').className = cls === 'on' ? 'ready' : cls === 'foe' ? 'foe' : ''; $('grabBtn').textContent = g ? 'Thrash' : isLand() && cls === 'on' && /colada/.test(label) ? 'Drink' : 'Grab';
   // markers: nearest materials (or the bar) and hunters you cannot see
   let mi = 0;
   if (land_) place(marker(mi++), V(0, groundAt(0, BAR_Z) + 2.5, BAR_Z), `Bar ${Math.round(player.pos.z - BAR_Z)} m`);
   else {
     const near = world.items.filter(it => !it.taken).map(it => [it, it.pos.distanceTo(player.pos)]).sort((a, b) => a[1] - b[1]).slice(0, 2);
     for (const [it, d] of near) place(marker(mi++), it.pos, `${MAT[it.kind].n} ${Math.round(d)} m`);
-    for (const a of fauna.agents) if (a.pred && a.state === 'hunt' && mi < 6) { const d = a.pos.distanceTo(player.pos); if (d < G.lv.vis * 1.4) place(marker(mi++), a.pos, `${a.sp.n} ${Math.round(d)} m`, 'threat'); }
+    for (const a of fauna.agents) if (a.pred && a.state === 'hunt' && mi < 6) { const d = a.pos.distanceTo(player.pos); if (d < G.lv.vis * 2.6) place(marker(mi++), a.pos, `${a.sp.n} ${Math.round(d)} m`, 'threat'); }
   }
   for (let i = mi; i < mkPool.length; i++) mkPool[i].style.display = 'none';
 }

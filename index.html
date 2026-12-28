@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chaos">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }</script>
 </head>
@@ -38,23 +38,27 @@
 <div id="marks"></div>
 <div id="struggle"><p id="stTitle">GRAPPLE</p><div class="bar"><i id="stb"></i></div><p class="hint">Tap fast to win</p></div>
 <div id="ctrl">
-  <div id="thrW"><span>Fast</span><input id="thr" type="range" min="0" max="100" value="40" aria-label="Swim speed: quiet to fast"><span>Quiet</span></div>
+  <div id="stickHint">Steer</div>
+  <div id="stick"><i></i></div>
+  <button id="spdBtn" type="button">Swim</button>
+  <button id="grabBtn" type="button">Grab</button>
   <button id="jetBtn" type="button">Jet</button>
   <button id="inkBtn" type="button">Ink</button>
   <button id="pauseBtn" type="button" aria-label="Pause">II</button>
 </div>
 <div id="toast"></div>
 
+<div id="loading">Loading the deep…</div>
 <div class="ov on" id="title"><div class="card">
   <p class="k">A first-person survival odyssey from 3,000 m down</p>
   <h1>Colossal<br><em>Chaos</em></h1>
   <p>You hatch in the abyss as a 30 cm colossal squid. Through your own eyes, with your arms in front of you, hunt creatures at their real size, hide from the things that hunt you, and grow big enough to walk out onto a California beach.</p>
   <div class="how">
-    <div><b>Drag</b>Look around. You swim where you look</div>
-    <div><b>Tap</b>Shoot your tentacles at what you tap: eat it, or grapple it if it's big</div>
-    <div><b>Double tap / Jet</b>Jet forward. Loud</div>
-    <div><b>Slider</b>Quiet and slow, or fast and noisy. Noise draws hunters</div>
-    <div style="grid-column:1/-1"><b>Ink</b>Blind a hunter and slip away. Keyboard: mouse or arrows to look, W/S speed, Space jet, E ink, click to strike</div>
+    <div><b>Left thumb</b>Steer. You always swim where you look</div>
+    <div><b>Grab</b>When the ring turns green, shoot your tentacles: eat it, or wrestle it if it's big</div>
+    <div><b>Jet</b>A burst of speed to escape or catch up. Loud</div>
+    <div><b>Sneak / Swim / Sprint</b>Slower is quieter. Noise draws hunters</div>
+    <div style="grid-column:1/-1"><b>Ink</b>Blind a hunter and slip away. Keyboard: WASD or arrows steer, Space grab, Shift jet, E ink, 1-3 speed, mouse drag to look</div>
   </div>
   <div id="species"></div>
   <div id="levels"></div>
