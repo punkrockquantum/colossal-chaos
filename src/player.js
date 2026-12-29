@@ -124,13 +124,10 @@ export class Player {
       cam.up.set(0, 1, 0); cam.lookAt(mid); this.lastMid = mid;
     }
     if (this.view === 'chase') { // behind and above the squid, looking past it
-      // The camera keeps its own heading, which follows the squid's lazily, so the view doesn't
-      // spin while you steer; it also leans only half as much as the squid dives or climbs.
-      const L = land ? this.L * 1.2 : this.L, cy = this.camYaw ?? this.yaw, cp = this.pitch * 0.5;
-      const cf = V(-Math.sin(cy) * Math.cos(cp), Math.sin(cp), -Math.cos(cy) * Math.cos(cp)), upv = V(0, 1, 0);
-      c.position.addScaledVector(cf, -1.0 * L).addScaledVector(upv, 0.72 * L);
+      const upv = V(0, 1, 0).applyQuaternion(this.quat), L = land ? this.L * 1.2 : this.L;
+      c.position.addScaledVector(this.fwd, -1.0 * L).addScaledVector(upv, 0.72 * L);
       if (this.floorFn) c.position.y = Math.max(c.position.y, this.floorFn(c.position.x, c.position.z) + 0.15 * L);
-      c.up.copy(upv); c.lookAt(V().copy(this.pos).addScaledVector(cf, 0.6 * L));
+      c.up.copy(upv); c.lookAt(V().copy(this.pos).addScaledVector(this.fwd, 0.6 * L));
     }
     if (shake > 0) { c.position.x += (Math.random() - 0.5) * shake * this.L * 0.05; c.position.y += (Math.random() - 0.5) * shake * this.L * 0.05; c.rotateZ((Math.random() - 0.5) * shake * 0.03); }
     if (this.bk > 0 && this.battleCam) { const e = this.bk * this.bk * (3 - 2 * this.bk); c.position.lerp(this.battleCam.position, e); c.quaternion.slerp(this.battleCam.quaternion, e); }

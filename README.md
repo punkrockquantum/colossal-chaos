@@ -22,7 +22,7 @@ After that, every push to `main` redeploys.
 
 | Input | Action |
 | --- | --- |
-| Hold and drag | Chase view: hold your finger where you want to go, measured from the squid on screen. It turns and swims there; further away is faster. The camera swings in behind when you let go, and depth follows food and pearls ahead of you. In Eyes view, drag looks around (Y axis inverted by default; switch in the pause menu) |
+| Drag anywhere | Look and steer: you swim where you look. The Y axis is inverted by default (drag up to dive, like a flight stick); switch it in the pause menu |
 | Tap | Tap a fish, a material or open water: your squid turns and swims there by itself. Anything edible in reach is eaten automatically |
 | **Body / Eyes** | Chase camera behind your squid (default), or see through its own eyes |
 | **Grab** | Snatch whatever is in front of you; it glows when something is in reach. Food and materials in reach are also grabbed automatically |

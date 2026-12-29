@@ -416,7 +416,7 @@ function upkeep(dt) {
 function update(dt) {
   G.lvT += dt; G.t += dt; if (G.lvT < 0.1) G.goal = null;
   if (G.lvI === 0 && !save.tut) { // first dive: a few tips, once
-    const TUT = [[1, 'Hold your finger where you want to go and the squid swims there. Tap a fish to chase it.'], [8, 'Follow the green Food marker. Food in reach is eaten automatically.'], [14, 'When a hunter comes, ATTACK appears. Fight it, or Jet and Ink to escape.'], [20, 'Gold markers lead to the pearls. Red markers are hunters.'], [27, 'Sneak to stay quiet. Jet and Ink get you out of trouble.']];
+    const TUT = [[1, 'Drag to look around. You swim where you look. Tap a fish to chase it.'], [8, 'Follow the green Food marker. Food in reach is eaten automatically.'], [14, 'When a hunter comes, ATTACK appears. Fight it, or Jet and Ink to escape.'], [20, 'Gold markers lead to the pearls. Red markers are hunters.'], [27, 'Sneak to stay quiet. Jet and Ink get you out of trouble.']];
     G.tutT += dt; if (G.tut < TUT.length && G.tutT > TUT[G.tut][0]) { toast(TUT[G.tut][1], 5); G.tut++; if (G.tut === TUT.length) { save.tut = 1; persist(); } }
   }
   const s = st(), lv = G.lv, land_ = isLand();
@@ -548,7 +548,7 @@ canvas.addEventListener('pointerdown', e => {
 canvas.addEventListener('pointermove', e => {
   const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
   if (Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 9) p.moved = true;
-  if (p.moved && (G.state === 'menu' || (G.state === 'play' && player.view !== 'chase'))) { const k = 0.005 * (camera.fov / 72); G.tyaw -= dx * k; G.tpitch += (save.invY && G.state === 'play' ? 1 : -1) * dy * k; lastInput = performance.now(); }
+  if (p.moved && (G.state === 'play' || G.state === 'menu')) { const k = 0.005 * (camera.fov / 72); G.tyaw -= dx * k; G.tpitch += (save.invY && G.state === 'play' ? 1 : -1) * dy * k; lastInput = performance.now(); }
 });
 const up = e => {
   const p = pts.get(e.pointerId); pts.delete(e.pointerId); if (!p || p.moved || performance.now() - p.t > 350) return;
@@ -570,33 +570,8 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 // Steering: keys turn at a steady rate; letting go levels you out and gently helps aim.
-// Chase view, touch or mouse: hold a finger where you want to go, measured from the squid on screen.
-// The squid turns and swims that way; further from the squid is faster.
-function steerTouch(dt) {
-  let p = null; for (const q of pts.values()) if (q.moved || performance.now() - q.t > 220) { p = q; break; }
-  if (!p || player.view !== 'chase' || G.state !== 'play' || G.grip || G.hook) { if (G.steering) { G.steering = false; setSpeed(G.spd); } return false; }
-  const sp = V().copy(player.pos).project(camera), sx = (sp.x + 1) / 2 * innerWidth, sy = (1 - sp.y) / 2 * innerHeight;
-  const ox = p.x - sx, oy = p.y - sy, m = Math.hypot(ox, oy), R = Math.min(innerWidth, innerHeight) * 0.3;
-  G.goal = null; lastInput = performance.now(); G.steering = true;
-  if (m < 18) { G.thr = 0.05; return true; }
-  const r = V(1, 0, 0).applyQuaternion(camera.quaternion).setY(0).normalize(), f = V(0, 0, -1).applyQuaternion(camera.quaternion).setY(0).normalize();
-  const d = r.multiplyScalar(ox).addScaledVector(f, -oy), ty = Math.atan2(-d.x, -d.z);
-  let dy = ty - G.tyaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); G.tyaw += dy;
-  G.thr = 0.15 + 0.8 * clamp(m / R, 0, 1);
-  // depth looks after itself: tilt toward food or materials in the direction you're heading
-  let tp = isLand() ? -0.32 : 0;
-  if (!isLand()) { let best = null, bd = 1e9; const hd = V(-Math.sin(ty), 0, -Math.cos(ty));
-    for (const it of world.items) if (!it.taken && !it.carry) { const v = V().subVectors(it.pos, player.pos), dd = v.length(); if (dd < G.lv.vis && V(v.x, 0, v.z).normalize().dot(hd) > 0.8 && dd < bd) { bd = dd; best = it.pos; } }
-    if (!best) for (const a of fauna.agents) if (!a.held && edible(a) && a.state !== 'bait') { const v = V().subVectors(a.pos, player.pos), dd = v.length(); if (dd < G.lv.vis * 0.6 && V(v.x, 0, v.z).normalize().dot(hd) > 0.85 && dd < bd) { bd = dd; best = a.pos; } }
-    if (best) tp = clamp(Math.asin(clamp((best.y - player.pos.y) / Math.max(bd, 1e-3), -1, 1)), -1.1, 1.1);
-  }
-  G.tpitch += (tp - G.tpitch) * Math.min(1, dt * 2.5);
-  return true;
-}
 function keyLook(dt) {
-  const steering = steerTouch(dt);
-  { const dy = Math.atan2(Math.sin(player.yaw - (player.camYaw ?? player.yaw)), Math.cos(player.yaw - (player.camYaw ?? player.yaw))); player.camYaw = (player.camYaw ?? player.yaw) + dy * Math.min(1, dt * (steering ? 0.7 : G.grip ? 0 : 2.2)); }
-  if (steering) return;
+
   let sx = 0, sy = 0;
   if (keys.ArrowLeft || keys.KeyA) sx -= 1; if (keys.ArrowRight || keys.KeyD) sx += 1;
   if (keys.ArrowUp || keys.KeyW) sy -= 1; if (keys.ArrowDown || keys.KeyS) sy += 1;
